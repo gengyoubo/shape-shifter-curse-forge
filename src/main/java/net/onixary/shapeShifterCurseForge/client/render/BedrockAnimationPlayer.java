@@ -97,16 +97,6 @@ public final class BedrockAnimationPlayer {
         resetPart(model.leftLeg, Pivot.LEFT_LEG);
     }
 
-    /** Returns whether PAL would still consider this clip playable at the supplied time. */
-    public static boolean isActive(FormAnimationSystem.Selection selection, float timeSeconds) {
-        if (selection == null) return false;
-        AnimationDefinition definition = load(selection.resource(), selection.animationId());
-        if (definition == null && selection.fallbackResource() != null) {
-            definition = load(selection.fallbackResource(), selection.animationId());
-        }
-        return definition != null && (definition.loop || definition.holdLastFrame || timeSeconds < definition.length);
-    }
-
     /**
      * Applies a Bedrock clip as an additive layer to an already prepared Geo model.
      *

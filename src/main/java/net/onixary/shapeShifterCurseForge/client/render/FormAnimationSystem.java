@@ -12,6 +12,7 @@ import net.onixary.shapeShifterCurseForge.form.FormDefinition;
 import net.onixary.shapeShifterCurseForge.form.FormBodyType;
 import net.onixary.shapeShifterCurseForge.form.FormManager;
 import net.onixary.shapeShifterCurseForge.form.FormRegistry;
+import net.onixary.shapeShifterCurseForge.form.TransformManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,8 @@ public final class FormAnimationSystem {
     private static final Map<String, AnimationProfile> ANIMATION_PROFILES = Map.of(
             "bat_3", AnimationProfile.builder()
                     // bat_3_run.json deliberately contains the bat_3_walk animation.
-                    .animation("bat_3_sprint", "bat_3_run", "bat_3_walk", 2.4F, 2)
+                    .animation("bat_3_sprint", "bat_3_run", "bat_3_walk", 2.4F, 4)
+                    .animation("bat_3_walk", "bat_3_walk", "bat_3_walk", 1.7F, 4)
                     .fallback(SHARED_ANIMATIONS)
                     .build(),
             "ocelot_3", AnimationProfile.builder()
@@ -161,13 +163,16 @@ public final class FormAnimationSystem {
         return TRANSITIONS.containsKey(player.getUUID());
     }
 
-    /** Starts TransformingController only after a server-confirmed form change. */
+    /**
+     * Starts TransformingController only after a server-confirmed form change. The model has
+     * already switched here, so only the new form's "after" half is played.
+     */
     public static void startTransition(Player player, String previousFormId) {
         ResourceLocation previousId = ResourceLocation.tryParse(previousFormId);
         FormDefinition previous = previousId == null ? null : FormRegistry.get(previousId);
         FormDefinition current = FormManager.current(player);
         TRANSITIONS.put(player.getUUID(), new TransitionSnapshot(
-                previous == null ? current.bodyType() : previous.bodyType(), current.bodyType(),
+                previous == null ? current.bodyType() : previous.bodyType(), current.bodyType(), current.id(),
                 player.tickCount + Minecraft.getInstance().getFrameTime()));
     }
 
@@ -182,6 +187,7 @@ public final class FormAnimationSystem {
         TRANSITIONS.put(player.getUUID(), new TransitionSnapshot(
                 previous == null ? current.bodyType() : previous.bodyType(),
                 target == null ? current.bodyType() : target.bodyType(),
+                target == null ? current.id() : target.id(),
                 player.tickCount + Minecraft.getInstance().getFrameTime()));
     }
 
@@ -198,22 +204,24 @@ public final class FormAnimationSystem {
         if (snapshot == null) {
             return null;
         }
-        String animation = "player_on_transform";
-        if (snapshot.previousBodyType == FormBodyType.FERAL) {
-            animation = snapshot.currentBodyType == FormBodyType.FERAL
-                    ? "player_on_transform_feral_to_feral" : "player_on_transform_feral_to_normal";
-        } else if (snapshot.previousBodyType == FormBodyType.NORMAL && snapshot.currentBodyType == FormBodyType.FERAL) {
-            animation = "player_on_transform_normal_to_feral";
+        // Fabric plays the old form's "before" clip, then the new form's "after" clip. The model
+        // switches when the form sync arrives, which client lag can move away from tick 60, so
+        // follow the synced form: a feral model must never be posed by an upright clip.
+        if (!snapshot.switched() && FormManager.current(player).id().equals(snapshot.targetForm)) {
+            snapshot.switchedAt = now;
         }
-        Selection selection = Selection.of(animation);
-        if (!hasAnimation(selection)) {
+        boolean after = snapshot.switched();
+        if (after ? now - snapshot.switchedAt >= TransformManager.TRANSFORM_FX_DURATION_OUT
+                : now - snapshot.changedAt >= TransformManager.TRANSFORM_TOTAL_TICKS) {
             TRANSITIONS.remove(uuid);
             return null;
         }
-        // A delayed transform keeps the clip alive for the whole transforming window,
-        // mirroring Fabric's TransformingController whose isEnabled follows isTransforming.
-        if (!net.onixary.shapeShifterCurseForge.client.TransformClientState.isTransforming(player)
-                && now - snapshot.changedAt >= Math.max(1.0F, BedrockAnimationPlayer.animationLength(selection)) * 20.0D) {
+        FormBodyType bodyType = after ? snapshot.currentBodyType : snapshot.previousBodyType;
+        String animation = "player_on_transform_" + (bodyType == FormBodyType.FERAL ? "feral" : "normal")
+                + (after ? "_after" : "_before");
+        // The halves meet at the model switch: fading there would blend in a standing pose.
+        Selection selection = Selection.of(animation, 1.0F, after ? 0 : 2);
+        if (!hasAnimation(selection)) {
             TRANSITIONS.remove(uuid);
             return null;
         }
@@ -225,10 +233,13 @@ public final class FormAnimationSystem {
         return TRANSITIONS.get(player.getUUID());
     }
 
+    /** Seconds into the currently selected half of the transform animation. */
     static float transitionTimeSeconds(Player player, float partialTick) {
         TransitionSnapshot snapshot = TRANSITIONS.get(player.getUUID());
-        return snapshot == null ? 0.0F
-                : (float) Math.max(0.0D, (player.tickCount + partialTick - snapshot.changedAt) / 20.0D);
+        if (snapshot == null) return 0.0F;
+        // The "after" clip has its own clock, starting at the model switch.
+        double startedAt = snapshot.switched() ? snapshot.switchedAt : snapshot.changedAt;
+        return (float) Math.max(0.0D, (player.tickCount + partialTick - startedAt) / 20.0D);
     }
 
     /** Environmental poses have priority over ATTACK/USE_ITEM in the locomotion FSM. */
@@ -288,7 +299,8 @@ public final class FormAnimationSystem {
             }
             case "bat_3" -> {
                 switch (state) {
-                    case IDLE -> add(result, sneak ? "bat_1_sneak_idle" : "bat_3_idle");
+                    // Form_Bat3 maps USE_ITEM to its idle controller; without it the bat stands up to eat.
+                    case IDLE, USE_ITEM -> add(result, sneak ? "bat_1_sneak_idle" : "bat_3_idle");
                     case WALK -> add(result, sneak ? "bat_3_sneak_walk" : "bat_3_walk");
                     // The Fabric controller intentionally speeds up the walk cycle for sprinting.
                     case SPRINT -> add(result, sneak ? "bat_3_sneak_walk" : "bat_3_sprint");
@@ -644,7 +656,25 @@ public final class FormAnimationSystem {
         return snapshot;
     }
 
-    private record TransitionSnapshot(FormBodyType previousBodyType, FormBodyType currentBodyType, double changedAt) {
+    private static final class TransitionSnapshot {
+        private final FormBodyType previousBodyType;
+        private final FormBodyType currentBodyType;
+        private final ResourceLocation targetForm;
+        private final double changedAt;
+        /** When the synced form became the target; NaN while the old model is still shown. */
+        private double switchedAt = Double.NaN;
+
+        private TransitionSnapshot(FormBodyType previousBodyType, FormBodyType currentBodyType,
+                                   ResourceLocation targetForm, double changedAt) {
+            this.previousBodyType = previousBodyType;
+            this.currentBodyType = currentBodyType;
+            this.targetForm = targetForm;
+            this.changedAt = changedAt;
+        }
+
+        private boolean switched() {
+            return !Double.isNaN(switchedAt);
+        }
     }
 
     private static final class MotionSnapshot {

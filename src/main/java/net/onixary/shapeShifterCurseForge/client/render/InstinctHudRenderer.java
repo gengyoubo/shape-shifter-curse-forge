@@ -30,9 +30,8 @@ public final class InstinctHudRenderer {
     private static final int SHEET_HEIGHT = 40;
     private static final int LOCK_ROW = 35;
     /*
-     * Fabric's thresholds are its base rate plus 0.005 / 0.01 / 0.1 of instinct effects. Forge
-     * fills the meter with its own base rate (InstinctService.BASE_RATE) but adds the same
-     * effect values, so the rows compare the amount above Forge's base rate.
+     * Fabric's thresholds are its base rate plus 0.005 / 0.01 / 0.1 of instinct effects;
+     * the rows compare the amount above InstinctService.BASE_RATE, which matches Fabric's.
      */
     private static final float EXTRA_1 = 0.005F;
     private static final float EXTRA_2 = 0.01F;

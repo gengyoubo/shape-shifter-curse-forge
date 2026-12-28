@@ -185,13 +185,19 @@ public abstract class PlayerEntityPoseMixin extends LivingEntity {
         if (!isFeral) {
             return;
         }
+        // Fabric keeps the current pose when not even the smallest one fits.
+        if (!this.canEnterPose(Pose.SWIMMING)) {
+            ci.cancel();
+            return;
+        }
+        // A feral body is already horizontal. Vanilla tips the SWIMMING pose by another 90
+        // degrees, which stands it upright in water and under low ceilings, so Fabric never
+        // gives feral forms that pose; the swim clip follows the swimming flag instead.
         Pose pose;
         if (this.isFallFlying()) {
             pose = Pose.FALL_FLYING;
-        } else if (this.isSleeping()) {
+        } else if (this.isSleeping() || this.isSwimming()) {
             pose = Pose.STANDING;
-        } else if (this.isSwimming()) {
-            pose = Pose.SWIMMING;
         } else if (this.isAutoSpinAttack()) {
             pose = Pose.SPIN_ATTACK;
         } else if (this.isShiftKeyDown() || MovementPowerService.shouldForceSneaking(player)) {
@@ -205,7 +211,7 @@ public abstract class PlayerEntityPoseMixin extends LivingEntity {
             if (this.canEnterPose(Pose.CROUCHING)) {
                 resolved = Pose.CROUCHING;
             } else {
-                resolved = Pose.SWIMMING;
+                resolved = Pose.STANDING;
             }
         }
         this.setPose(resolved);

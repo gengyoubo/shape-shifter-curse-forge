@@ -15,8 +15,9 @@ import net.onixary.shapeShifterCurseForge.other.cursedmoon.CursedMoonService;
 /** Persisted replacement for Cardinal Components' instinct meter and timed instinct effects. */
 public final class InstinctService {
     private static final float MAX_INSTINCT = 100.0F;
-    // Fabric uses 180s (3600 ticks) to fill 0->100; 180_000 ticks would be 2.5h and is ms-vs-ticks confusion.
-    public static final float BASE_RATE = MAX_INSTINCT / 3600.0F;
+    // Matches Fabric's INSTINCT_INCREASE_RATE, (100 / 9000s) / 20: passive fill deliberately takes 2.5h,
+    // so instinct mostly comes from form-specific behaviour (0.002-0.008 per tick).
+    public static final float BASE_RATE = MAX_INSTINCT / 180_000.0F;
 
     private InstinctService() { }
 
@@ -59,8 +60,8 @@ public final class InstinctService {
                 return;
             }
             CompoundTag effects = data.getInstinctEffects();
-            // drain at ~2x fill rate when locked, not instant -100/tick
-            float rate = form.hasFlag("lock_instinct") ? -BASE_RATE * 2.0F : BASE_RATE;
+            // Fabric empties the meter at once (-100/tick) for lock-instinct forms.
+            float rate = form.hasFlag("lock_instinct") ? -MAX_INSTINCT : BASE_RATE;
             for (String id : java.util.List.copyOf(effects.getAllKeys())) {
                 CompoundTag effect = effects.getCompound(id);
                 int dur = effect.getInt("Duration");

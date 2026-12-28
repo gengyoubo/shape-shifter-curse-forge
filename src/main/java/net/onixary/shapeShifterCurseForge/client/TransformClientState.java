@@ -42,6 +42,8 @@ public final class TransformClientState {
             FormAnimationSystem.startTransition(player, startFormId, endFormId);
         } else {
             TRANSFORMING_PLAYERS.remove(player.getUUID());
+            // Finished or cancelled: a cancelled transform must not go on to the target's clip.
+            FormAnimationSystem.prime(player);
         }
         // The overlay and movement lock only ever apply to the local player.
         if (minecraft.player != null && entityId == minecraft.player.getId()) {

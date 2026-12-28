@@ -18,7 +18,7 @@ public final class ModCreativeModeTabs {
     public static final RegistryObject<CreativeModeTab> SSC_ITEMS = TABS.register(
             "ssc_items", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.shape_shifter_curse.sscitems"))
-                    .icon(() -> new ItemStack(ModItems.BOOK_OF_SHAPE_SHIFTER.get()))
+                    .icon(() -> new ItemStack(ModItems.ICON_CURSED_MOON.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.BOOK_OF_SHAPE_SHIFTER.get());
                         output.accept(ModItems.GRAPHENE_BLADE.get());

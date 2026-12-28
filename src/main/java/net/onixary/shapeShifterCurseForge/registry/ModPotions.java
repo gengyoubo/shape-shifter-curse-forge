@@ -15,6 +15,8 @@ import net.minecraftforge.registries.RegistryObject;
 import net.onixary.shapeShifterCurseForge.ShapeShifterCurseForge;
 import net.onixary.shapeShifterCurseForge.power.TransformativeEffectService;
 
+import java.util.List;
+
 /** Forge registration and brewing paths corresponding to Fabric RegCustomPotions. */
 public final class ModPotions {
     public static final DeferredRegister<Potion> POTIONS = DeferredRegister.create(
@@ -54,9 +56,27 @@ public final class ModPotions {
     }
 
     private static void add(Potion input, net.minecraft.world.item.Item ingredient, Potion output) {
-        BrewingRecipeRegistry.addRecipe(new BrewingRecipe(
-                Ingredient.of(PotionUtils.setPotion(new ItemStack(Items.POTION), input)),
-                Ingredient.of(ingredient), PotionUtils.setPotion(new ItemStack(Items.POTION), output)));
+        // Like vanilla potion mixes, the brew keeps its container (drinkable, splash or lingering).
+        for (var container : List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION)) {
+            BrewingRecipeRegistry.addRecipe(new PotionMixRecipe(
+                    PotionUtils.setPotion(new ItemStack(container), input), input,
+                    Ingredient.of(ingredient), PotionUtils.setPotion(new ItemStack(container), output)));
+        }
+    }
+
+    /** Ingredient.of(stack) ignores NBT, so the base potion has to be compared separately. */
+    private static final class PotionMixRecipe extends BrewingRecipe {
+        private final Potion inputPotion;
+
+        private PotionMixRecipe(ItemStack input, Potion inputPotion, Ingredient ingredient, ItemStack output) {
+            super(Ingredient.of(input), ingredient, output);
+            this.inputPotion = inputPotion;
+        }
+
+        @Override
+        public boolean isInput(ItemStack stack) {
+            return super.isInput(stack) && PotionUtils.getPotion(stack) == inputPotion;
+        }
     }
 
     private ModPotions() {}

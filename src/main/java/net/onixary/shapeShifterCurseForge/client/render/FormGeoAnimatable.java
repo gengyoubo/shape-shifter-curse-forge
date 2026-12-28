@@ -295,17 +295,17 @@ public final class FormGeoAnimatable implements GeoAnimatable {
         Object playbackKey = power != null ? power.clock()
                 : transitionPlaying ? FormAnimationSystem.transitionClock(player) : null;
         boolean forceLoop = power != null && power.forceLoop();
+        // The vanilla base pose is upright, and four-legged forms have a clip for every state, so
+        // fading one in from the vanilla pose would only make the model stand up for a moment.
+        boolean feral = FormManager.current(player).bodyType() == FormBodyType.FERAL;
         if (!selection.equals(timeline.animation) || timeline.playbackKey != playbackKey) {
             if (timeline.animation != null) {
-                float previousTime = timeline.timeAt(now);
-                if (timeline.forceLoop || BedrockAnimationPlayer.isActive(timeline.animation, previousTime)) {
-                    timeline.previousAnimation = timeline.animation;
-                    timeline.previousStartedAt = timeline.startedAt;
-                    timeline.previousForceLoop = timeline.forceLoop;
-                    timeline.fadeStartedAt = now;
-                } else {
-                    timeline.previousAnimation = null;
-                }
+                // A finished one-shot clip is still shown on its last frame, so fade from there.
+                // PAL drops it and fades from the vanilla pose, which makes hunched forms (every
+                // Bat 3 jump, for example) flash upright.
+                timeline.previousAnimation = timeline.animation;
+                timeline.previousStartedAt = timeline.startedAt;
+                timeline.previousForceLoop = timeline.forceLoop;
             }
             float transitionTime = transitionPlaying ? FormAnimationSystem.transitionTimeSeconds(player, partialTick) : 0.0F;
             timeline.fadeStartedAt = now - transitionTime * 20.0D;
@@ -320,12 +320,8 @@ public final class FormGeoAnimatable implements GeoAnimatable {
         float previousTime = timeline.previousAnimation == null ? 0.0F : (float) ((now - timeline.previousStartedAt) / 20.0D
                 * timeline.previousAnimation.speed());
         // A missing previous clip means fade from the vanilla base pose.
-        // Completed non-looping clips stop contributing, as in the PAL modifier chain.
-        if (timeline.previousAnimation != null && !timeline.previousForceLoop
-                && !BedrockAnimationPlayer.isActive(timeline.previousAnimation, previousTime)) {
-            timeline.previousAnimation = null;
-        }
-        if (selection.fade() <= 0 || selection.transition().skipFade()) {
+        if (selection.fade() <= 0 || selection.transition().skipFade()
+                || feral && timeline.previousAnimation == null) {
             stashExtraContext(selection, currentTime, forceLoop, null, 0.0F, 1.0F);
             return BedrockAnimationPlayer.applyToPlayerModel(model, selection, currentTime, forceLoop);
         }
