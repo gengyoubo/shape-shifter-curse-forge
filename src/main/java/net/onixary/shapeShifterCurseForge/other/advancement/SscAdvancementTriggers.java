@@ -25,6 +25,7 @@ public final class SscAdvancementTriggers {
     public static final SscTrigger ON_END_CURSED_MOON_CURED_FORM_2 = register("on_end_cursed_moon_cured_form_2");
     public static final SscTrigger ON_FIRST_JOIN_WITH_MOD = register("on_first_join_with_mod");
     public static final SscTrigger ON_GET_TRANSFORM_EFFECT = register("on_get_transform_effect");
+    public static final SscTrigger ON_GUN_KILL = register("on_gun_kill");
     public static final SscTrigger ON_OPEN_BOOK_OF_SHAPE_SHIFTER = register("on_open_book_of_shape_shifter");
     public static final SscTrigger ON_SLEEP_WHEN_HAVE_TRANSFORM_EFFECT = register("on_sleep_when_have_transform_effect");
     public static final SscTrigger ON_TRANSFORM_BY_CATALYST = register("on_transform_by_catalyst");

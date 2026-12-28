@@ -131,6 +131,9 @@ public final class ModItems {
 
     public static final RegistryObject<Item> ICON_CURSED_MOON = ITEMS.register(
             "icon_cursed_moon", () -> new Item(new Item.Properties().stacksTo(1)));
+    /** Only drawn as an advancement icon, so it stays out of the creative tab. */
+    public static final RegistryObject<Item> ICON_DEER_PROOF_TIME = ITEMS.register(
+            "icon_deer_proof_time", () -> new Item(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<Item> WEB_PROJECTILE = ITEMS.register(
             "web_projectile", () -> new Item(new Item.Properties()));

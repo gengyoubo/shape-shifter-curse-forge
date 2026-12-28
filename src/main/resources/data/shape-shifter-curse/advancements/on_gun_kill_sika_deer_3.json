@@ -1,0 +1,39 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "tacz"
+    }
+  ],
+  "display": {
+    "icon": {
+      "item": "shape-shifter-curse:icon_deer_proof_time"
+    },
+    "title": {
+      "translate": "advancements.shape-shifter-curse.on_gun_kill_sika_deer_3.title"
+    },
+    "description": {
+      "translate": "advancements.shape-shifter-curse.on_gun_kill_sika_deer_3.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "shape-shifter-curse:on_transform_sika_deer_3",
+  "criteria": {
+    "on_gun_kill_sika_deer_3": {
+      "trigger": "shape-shifter-curse:on_gun_kill",
+      "conditions": {
+        "form": [
+          "shape-shifter-curse:sika_deer_3"
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "on_gun_kill_sika_deer_3"
+    ]
+  ]
+}
