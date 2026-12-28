@@ -1,0 +1,11 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": {
+    "type": "forge:and",
+    "values": [
+      "#minecraft:is_forest",
+      {"type": "forge:not", "value": "#minecraft:is_jungle"}
+    ]
+  },
+  "spawners": [{"type": "shape-shifter-curse:t_deer", "weight": 6, "minCount": 1, "maxCount": 1}]
+}

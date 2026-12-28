@@ -20,6 +20,11 @@ public final class PerkService {
                 && SscApi.currentForm(player).map(data -> data.hasUnlockedPerk(perkId)).orElse(false);
     }
 
+    /** Creative players may use any attuner; a negative tier means no attuner is open. */
+    public static boolean meetsAttunerTier(net.minecraft.world.entity.player.Player player, int tier, int required) {
+        return tier >= required || tier >= 0 && player.getAbilities().instabuild;
+    }
+
     /**
      * Attempts one purchase from the player's last-used Form Attuner. Call only from server-side
      * menu/network handling; clients must never mutate the capability directly.
@@ -41,7 +46,7 @@ public final class PerkService {
         FormAttunerBlockEntity attuner = FormAttunerBlockEntity.getLastUsed(player);
         if (attuner == null || player.distanceToSqr(attuner.getBlockPos().getX() + 0.5,
                 attuner.getBlockPos().getY() + 0.5, attuner.getBlockPos().getZ() + 0.5) > 64
-                || attuner.getAttunementLevel() < perk.requiredAttunerLevel()) {
+                || !meetsAttunerTier(player, attuner.getAttunementLevel(), perk.requiredAttunerLevel())) {
             return UnlockResult.ATTUNER_TOO_WEAK;
         }
         if (!SscJavaRegistries.requiredPerks(perkId).stream().allMatch(data::hasUnlockedPerk)) {

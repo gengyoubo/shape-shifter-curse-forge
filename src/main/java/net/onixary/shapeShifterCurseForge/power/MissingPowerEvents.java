@@ -308,7 +308,7 @@ public final class MissingPowerEvents {
         net.minecraft.world.phys.AABB box = player.getBoundingBox()
                 .expandTowards(facingVec.scale(expansion)).inflate(0.5D);
         for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, box,
-                entity -> entity != player && entity.isAlive() && !entity.isRemoved())) {
+                entity -> entity != player && entity.isAlive() && !entity.isRemoved() && !entity.isSpectator())) {
             net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(
                     player.getX(), player.getY() + player.getBbHeight() * 0.5D, player.getZ());
             net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(

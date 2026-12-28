@@ -64,6 +64,20 @@ public final class GeoBonePose {
     private GeoBonePose() {
     }
 
+    /** Moves the stack to a configured shoulder parrot position. False when the bone is missing. */
+    public static boolean applyShoulder(FormGeoModel model, FormGeoModel.ShoulderBind bind, PoseStack poseStack) {
+        GeoBone bone = model.getBone(bind.bone()).orElse(null);
+        if (bone == null) return false;
+        Matrix4f matrix = new Matrix4f(computeModelMatrix(bone).last().pose())
+                .translate(bind.position())
+                .rotateXYZ(bind.rotation());
+        Vector4f position = matrix.transform(new Vector4f(0.0F, 0.0F, 0.0F, 1.0F));
+        Vector3f euler = matrix.get3x3(new Matrix3f()).getEulerAnglesZYX(new Vector3f());
+        poseStack.translate(position.x / 16.0F, (24.0F - position.y) / 16.0F, -position.z / 16.0F);
+        poseStack.mulPose(new org.joml.Quaternionf().rotateZYX(-euler.z, -euler.y, euler.x));
+        return true;
+    }
+
     // ---- per-frame capture (Geo pass) ------------------------------------------------------
 
     /** Called before the Geo form renders; matrices stay valid until the player's Post event. */

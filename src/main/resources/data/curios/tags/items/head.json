@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": []
+  "values": [
+    "shape-shifter-curse:glow_antler_pendant",
+    "shape-shifter-curse:thorn_antler_ring"
+  ]
 }

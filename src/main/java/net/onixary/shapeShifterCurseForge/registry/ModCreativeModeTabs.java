@@ -60,6 +60,7 @@ public final class ModCreativeModeTabs {
                         output.accept(ModItems.CUSTOM_OCELOT_SPAWN_EGG.get());
                         output.accept(ModItems.CUSTOM_SPIDER_SPAWN_EGG.get());
                         output.accept(ModItems.CUSTOM_WOLF_SPAWN_EGG.get());
+                        output.accept(ModItems.CUSTOM_DEER_SPAWN_EGG.get());
                         output.accept(ModItems.MOONDUST_CRYSTAL_GRIT_ITEM.get());
                         output.accept(ModItems.DEW_COVERED_COBWEB_ITEM.get());
                         output.accept(ModItems.WEB_COMPOSTER_ITEM.get());
@@ -72,7 +73,6 @@ public final class ModCreativeModeTabs {
                         output.accept(ModItems.BOTTLED_SNOWFALL.get());
                         output.accept(ModItems.DIAMOND_MINING_CLAW.get());
                         output.accept(ModItems.MORPHSCALE_CORE.get());
-                        output.accept(ModItems.SUPER_MORPHSCALE_CORE.get());
                         output.accept(ModItems.MORPHSCALE_HEADRING.get());
                         output.accept(ModItems.MORPHSCALE_VEST.get());
                         output.accept(ModItems.MORPHSCALE_CUISH.get());
@@ -89,6 +89,7 @@ public final class ModCreativeModeTabs {
                         output.accept(potion(ModPotions.TO_SNOW_FOX));
                         output.accept(potion(ModPotions.TO_ANUBIS_WOLF));
                         output.accept(potion(ModPotions.TO_SPIDER));
+                        output.accept(potion(ModPotions.TO_SIKA_DEER));
                         output.accept(potion(ModPotions.TO_ALLAY));
                         output.accept(potion(ModPotions.TO_FERAL_CAT));
                         output.accept(potion(ModPotions.FEED));

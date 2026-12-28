@@ -66,6 +66,14 @@ public final class FormAnimationSystem {
                     .animation("weasel_idle_stay", "weasel_idle_stay", "weasel_idle_stay", 1.0F, 4)
                     .animation("weasel_fall", "weasel_fall", "weasel_fall", 1.0F, 4)
                     .fallback(SHARED_ANIMATIONS)
+                    .build(),
+            // Form_SikaDeer3
+            "sika_deer_3", AnimationProfile.builder()
+                    .animation("sika_deer_3_walk", "sika_deer_3_walk", "sika_deer_3_walk", 1.2F, 2)
+                    .animation("sika_deer_3_run", "sika_deer_3_run", "sika_deer_3_run", 2.7F, 2)
+                    .animation("sika_deer_3_jump", "sika_deer_3_jump", "sika_deer_3_jump", 2.0F, 4)
+                    .animation("sika_deer_3_fall", "sika_deer_3_fall", "sika_deer_3_fall", 1.0F, 4)
+                    .fallback(SHARED_ANIMATIONS)
                     .build()
     );
     private static final Map<UUID, TransitionSnapshot> TRANSITIONS = new HashMap<>();
@@ -122,10 +130,9 @@ public final class FormAnimationSystem {
         Selection transition = transitionAnimation(player);
         if (transition != null) return transition;
         State state = stateOf(player);
-        // Sneak remains an input condition.  The separate vanilla crawling pose
-        // is handled below as State.CRAWL, without changing the player's pose or
-        // movement rules ourselves.
-        boolean sneak = player.isShiftKeyDown();
+        // Follow the crouching pose, not the key: a low ceiling keeps the pose after the key is
+        // released. The separate vanilla crawling pose is handled below as State.CRAWL.
+        boolean sneak = player.isCrouching();
         List<String> offered = candidates(path, state, sneak, player);
         for (String candidate : offered) {
             Selection selection = selectionFor(path, state, candidate);
@@ -144,6 +151,7 @@ public final class FormAnimationSystem {
             case "attach_side" -> FormManager.current(player).id().getPath().equals("bat_3_sub_avali")
                     ? "avali_attach_side" : "bat_3_attach_side";
             case "attach_bottom" -> "bat_3_attach_bottom";
+            case "antler_block" -> "sika_deer_3_shielding";
             default -> path;
         };
         Selection selection = Selection.of(animation);
@@ -172,7 +180,7 @@ public final class FormAnimationSystem {
         FormDefinition previous = previousId == null ? null : FormRegistry.get(previousId);
         FormDefinition current = FormManager.current(player);
         TRANSITIONS.put(player.getUUID(), new TransitionSnapshot(
-                previous == null ? current.bodyType() : previous.bodyType(), current.bodyType(), current.id(),
+                previous == null ? current : previous, current,
                 player.tickCount + Minecraft.getInstance().getFrameTime()));
     }
 
@@ -185,9 +193,7 @@ public final class FormAnimationSystem {
         FormDefinition target = FormRegistry.get(ResourceLocation.tryParse(targetFormId));
         FormDefinition current = FormManager.current(player);
         TRANSITIONS.put(player.getUUID(), new TransitionSnapshot(
-                previous == null ? current.bodyType() : previous.bodyType(),
-                target == null ? current.bodyType() : target.bodyType(),
-                target == null ? current.id() : target.id(),
+                previous == null ? current : previous, target == null ? current : target,
                 player.tickCount + Minecraft.getInstance().getFrameTime()));
     }
 
@@ -207,7 +213,7 @@ public final class FormAnimationSystem {
         // Fabric plays the old form's "before" clip, then the new form's "after" clip. The model
         // switches when the form sync arrives, which client lag can move away from tick 60, so
         // follow the synced form: a feral model must never be posed by an upright clip.
-        if (!snapshot.switched() && FormManager.current(player).id().equals(snapshot.targetForm)) {
+        if (!snapshot.switched() && FormManager.current(player).id().equals(snapshot.target.id())) {
             snapshot.switchedAt = now;
         }
         boolean after = snapshot.switched();
@@ -216,9 +222,7 @@ public final class FormAnimationSystem {
             TRANSITIONS.remove(uuid);
             return null;
         }
-        FormBodyType bodyType = after ? snapshot.currentBodyType : snapshot.previousBodyType;
-        String animation = "player_on_transform_" + (bodyType == FormBodyType.FERAL ? "feral" : "normal")
-                + (after ? "_after" : "_before");
+        String animation = transformAnimation(after ? snapshot.target : snapshot.previous) + (after ? "_after" : "_before");
         // The halves meet at the model switch: fading there would blend in a standing pose.
         Selection selection = Selection.of(animation, 1.0F, after ? 0 : 2);
         if (!hasAnimation(selection)) {
@@ -226,6 +230,16 @@ public final class FormAnimationSystem {
             return null;
         }
         return selection;
+    }
+
+    /** Fabric's IForm#getTransformAnim: a form may bring its own pair of transform clips. */
+    private static String transformAnimation(FormDefinition form) {
+        return switch (form.id().getPath()) {
+            case "snow_fox_3_sub_marbled_polecat" -> "weasel_on_transform";
+            case "sika_deer_3" -> "sika_deer_3_on_transform";
+            default -> form.bodyType() == FormBodyType.FERAL
+                    ? "player_on_transform_feral" : "player_on_transform_normal";
+        };
     }
 
     /** Shared across form renderers so the midpoint model switch cannot restart the clip. */
@@ -322,7 +336,7 @@ public final class FormAnimationSystem {
             case "axolotl_2" -> {
                 if (state == State.SWIM)
                     add(result, isSwimmingAnimation(player) ? "axolotl_2_swimming" : "axolotl_2_swimming_idle");
-                else if (player.isVisuallyCrawling() || sneak && net.onixary.shapeShifterCurseForge.other.config.GameplayConfigState.shiftCrawl()) {
+                else if (player.isVisuallyCrawling() || player.isShiftKeyDown() && net.onixary.shapeShifterCurseForge.other.config.GameplayConfigState.shiftCrawl()) {
                     switch (state) {
                         case IDLE, USE_ITEM, BLOCK -> add(result, "axolotl_2_crawling_idle_new", "axolotl_2_crawling_idle");
                         // Form_Axolotl2 only overrides WALK. Sprint, physical crawling and
@@ -337,7 +351,7 @@ public final class FormAnimationSystem {
                 }
             }
             case "axolotl_3" -> {
-                boolean crawlSneak = sneak && net.onixary.shapeShifterCurseForge.other.config.GameplayConfigState.shiftCrawl();
+                boolean crawlSneak = player.isShiftKeyDown() && net.onixary.shapeShifterCurseForge.other.config.GameplayConfigState.shiftCrawl();
                 switch (state) {
                     case SWIM ->
                             add(result, isSwimmingAnimation(player) ? "axolotl_2_swimming" : "axolotl_2_swimming_idle");
@@ -356,7 +370,8 @@ public final class FormAnimationSystem {
                             ? "axolotl_2_crawling_attack_once" : null);
                     case MINING -> add(result, crawlSneak || player.isVisuallyCrawling()
                             ? "axolotl_2_crawling_tool_swing" : null);
-                    case FLYING, FALL_FLYING -> add(result, "axolotl_3_creative_flight");
+                    case FLYING -> add(result, sneak ? "axolotl_3_crawling_idle" : "axolotl_3_creative_flight");
+                    case FALL_FLYING -> add(result, "axolotl_3_creative_flight");
                     case SLEEP -> add(result, "axolotl_3_sleep");
                     // One-block clearance triggers the same form Geo crawl as a
                     // held Shift.  The source is vanilla pose resolution, not a
@@ -422,6 +437,7 @@ public final class FormAnimationSystem {
             }
             case "bat_3_sub_avali" -> addAvali(result, state, sneak, player);
             case "snow_fox_3_sub_marbled_polecat" -> addWeasel(result, state, sneak, player);
+            case "sika_deer_3" -> addDeer(result, state, sneak, player);
             case "feral_cat_sp" ->
                     addFeral(result, state, sneak, player, "feral_cat_sp_riding", "form_feral_common_sneak_idle");
             case "snow_fox_3" -> {
@@ -504,6 +520,27 @@ public final class FormAnimationSystem {
             case FALL_FLYING, FLYING -> add(result, "weasel_elytra_fly");
             // Fabric's default branch (IDLE, CRAWL, RIDE, BLOCK...) is the idle-stay controller.
             default -> add(result, !sneak && motionOf(player).idleTicks >= 100 ? "weasel_idle_stay" : sneak ? "weasel_sneak_idle" : "weasel_idle");
+        }
+    }
+
+    private static void addDeer(List<String> result, State state, boolean sneak, Player player) {
+        switch (state) {
+            case SLEEP -> add(result, "sika_deer_3_sleep");
+            case CLIMB -> add(result, player.getDeltaMovement().y > 0.0D ? "sika_deer_3_climb" : "sika_deer_3_climb_idle");
+            case FALL -> add(result, "sika_deer_3_fall");
+            case JUMP -> add(result, motionOf(player).sprintingAtTakeoff ? "sika_deer_3_sprint_jump" : "sika_deer_3_jump");
+            // RideAnimController(sneak_idle, ride): the second clip is for boats and minecarts.
+            case RIDE -> add(result, rideAnimation(player, "sika_deer_3_sneak_idle", "sika_deer_3_ride"));
+            case SWIM -> add(result, isSwimmingAnimation(player) ? "sika_deer_3_swim" : "sika_deer_3_float");
+            case USE_ITEM -> add(result, !sneak ? "sika_deer_3_idle"
+                    : motionOf(player).moving ? "sika_deer_3_sneak_walk" : "sika_deer_3_sneak_idle");
+            case BLOCK -> add(result, "sika_deer_3_shielding");
+            case WALK -> add(result, sneak ? "sika_deer_3_sneak_walk" : "sika_deer_3_walk");
+            case SPRINT -> add(result, sneak ? "sika_deer_3_sneak_walk" : "sika_deer_3_run");
+            case MINING -> add(result, "sika_deer_3_dig");
+            case ATTACK -> add(result, "sika_deer_3_attack");
+            case FLYING, FALL_FLYING -> add(result, "sika_deer_3_elytra_fly");
+            default -> add(result, sneak ? "sika_deer_3_sneak_idle" : "sika_deer_3_idle");
         }
     }
 
@@ -631,7 +668,10 @@ public final class FormAnimationSystem {
             boolean moving = !snapshot.lastPosition.equals(position);
             snapshot.verticalDelta = position.y - snapshot.lastPosition.y;
             // Fabric AnimSystem: highest point since leaving the ground minus current height.
-            snapshot.fallStartY = groundedForAnimation(player)
+            boolean grounded = groundedForAnimation(player);
+            if (snapshot.grounded && !grounded) snapshot.sprintingAtTakeoff = player.isSprinting();
+            snapshot.grounded = grounded;
+            snapshot.fallStartY = grounded
                     ? position.y : Math.max(snapshot.fallStartY, position.y);
             snapshot.fallDistance = snapshot.fallStartY - position.y;
             if (player.swinging) {
@@ -657,18 +697,15 @@ public final class FormAnimationSystem {
     }
 
     private static final class TransitionSnapshot {
-        private final FormBodyType previousBodyType;
-        private final FormBodyType currentBodyType;
-        private final ResourceLocation targetForm;
+        private final FormDefinition previous;
+        private final FormDefinition target;
         private final double changedAt;
         /** When the synced form became the target; NaN while the old model is still shown. */
         private double switchedAt = Double.NaN;
 
-        private TransitionSnapshot(FormBodyType previousBodyType, FormBodyType currentBodyType,
-                                   ResourceLocation targetForm, double changedAt) {
-            this.previousBodyType = previousBodyType;
-            this.currentBodyType = currentBodyType;
-            this.targetForm = targetForm;
+        private TransitionSnapshot(FormDefinition previous, FormDefinition target, double changedAt) {
+            this.previous = previous;
+            this.target = target;
             this.changedAt = changedAt;
         }
 
@@ -685,6 +722,8 @@ public final class FormAnimationSystem {
         private boolean swinging;
         private boolean idle;
         private boolean moving;
+        private boolean grounded = true;
+        private boolean sprintingAtTakeoff;
         private double verticalDelta;
         private double fallStartY;
         private double fallDistance;

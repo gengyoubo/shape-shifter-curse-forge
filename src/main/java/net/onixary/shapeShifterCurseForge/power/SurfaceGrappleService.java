@@ -75,6 +75,10 @@ public final class SurfaceGrappleService {
         Vec3 position = hit.getLocation().add(Vec3.atLowerCornerOf(hit.getDirection().getNormal()));
         return player.level().noCollision(player, player.getBoundingBox().move(position.subtract(player.position()))) ? position : null;
     }
+    public static boolean isFlying(net.minecraft.world.entity.player.Player player) {
+        State state = player.level().isClientSide ? null : STATES.get(player.getUUID());
+        return state != null && state.destination != null;
+    }
     public static void cancel(net.minecraft.world.entity.player.Player player) {
         State state = STATES.remove(player.getUUID());
         if (state == null) return;

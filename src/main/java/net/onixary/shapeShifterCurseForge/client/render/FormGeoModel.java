@@ -766,6 +766,30 @@ public final class FormGeoModel extends GeoModel<FormGeoAnimatable> {
         return right ? "bipedRightArm" : "bipedLeftArm";
     }
 
+    /** The first-person arm keeps its modelled pose; the hand matrix alone moves it. */
+    public boolean firstPersonBindPose() {
+        return renderConfig().firstPersonBindPose;
+    }
+
+    /** Custom shoulder parrot position, or null for vanilla's. */
+    public ShoulderBind shoulderBind(boolean left) {
+        return left ? renderConfig().leftShoulder : renderConfig().rightShoulder;
+    }
+
+    /** Copies a bone subtree in its modelled pose, sharing the cubes, so third-person poses stay untouched. */
+    public static GeoBone copyBindPose(GeoBone source, GeoBone parent) {
+        GeoBone bone = new GeoBone(parent, source.getName(), source.getMirror(), source.getInflate(),
+                source.shouldNeverRender(), source.getReset());
+        var pose = source.getInitialSnapshot();
+        bone.updatePivot(source.getPivotX(), source.getPivotY(), source.getPivotZ());
+        bone.updatePosition(pose.getOffsetX(), pose.getOffsetY(), pose.getOffsetZ());
+        bone.updateRotation(pose.getRotX(), pose.getRotY(), pose.getRotZ());
+        bone.updateScale(pose.getScaleX(), pose.getScaleY(), pose.getScaleZ());
+        bone.getCubes().addAll(source.getCubes());
+        for (GeoBone child : source.getChildBones()) bone.getChildBones().add(copyBindPose(child, bone));
+        return bone;
+    }
+
     /** Root of the long-neck chain, hidden under First-person Model so it clears the camera. */
     public java.util.Optional<software.bernie.geckolib.cache.object.GeoBone> neckRootBone() {
         NeckConfig neck = renderConfig().neck;
@@ -868,14 +892,32 @@ public final class FormGeoModel extends GeoModel<FormGeoAnimatable> {
         }
     }
 
+    /** Where a shoulder parrot sits: offsets in Geo pixels and radians, relative to a bone. */
+    public record ShoulderBind(String bone, org.joml.Vector3f position, org.joml.Vector3f rotation, boolean followHead) {
+        private static ShoulderBind of(JsonObject json) {
+            if (json == null || !json.has("bind")) return null;
+            JsonObject offset = ModelAnimationConfig.object(json, "offset");
+            return new ShoulderBind(json.get("bind").getAsString(), vector(offset, "pos"), vector(offset, "rot"),
+                    json.has("should_follow_head_rot") && json.get("should_follow_head_rot").getAsBoolean());
+        }
+
+        private static org.joml.Vector3f vector(JsonObject offset, String prefix) {
+            return new org.joml.Vector3f(ModelAnimationConfig.number(offset, prefix + "_x", 0.0F),
+                    ModelAnimationConfig.number(offset, prefix + "_y", 0.0F),
+                    ModelAnimationConfig.number(offset, prefix + "_z", 0.0F));
+        }
+    }
+
     private record ModelAnimationConfig(List<List<String>> tailChains, List<List<String>> headTailChains,
                                         List<List<String>> leftWingChains, List<List<String>> rightWingChains,
                                         List<String> eyeBones, float openEyeScale, float closedEyeScale,
                                         Set<String> hiddenParts, List<ExtraBoneMapping> extraBones,
                                         String firstPersonLeftArm, String firstPersonRightArm,
+                                        boolean firstPersonBindPose, ShoulderBind leftShoulder, ShoulderBind rightShoulder,
                                         NeckConfig neck, ResourceLocation textureMask, boolean useMultiplyMask) {
         private static final ModelAnimationConfig EMPTY = new ModelAnimationConfig(List.of(), List.of(), List.of(),
-                List.of(), List.of(), 1.0F, 0.01F, Set.of(), List.of(), null, null, null, null, false);
+                List.of(), List.of(), 1.0F, 0.01F, Set.of(), List.of(), null, null,
+                false, null, null, null, null, false);
 
         /** Fabric accepts {@code "eye"} as one bone name or an array (Spider 3 has two eye groups). */
         private static List<String> eyeBones(JsonObject blink) {
@@ -906,7 +948,7 @@ public final class FormGeoModel extends GeoModel<FormGeoAnimatable> {
                     && root.get("use_multiply_mask").getAsBoolean();
             if (!root.has("animation_system_config") || !root.get("animation_system_config").isJsonObject()) {
                 return new ModelAnimationConfig(List.of(), List.of(), List.of(), List.of(), List.of(), 1.0F, 0.01F,
-                        Set.copyOf(hidden), List.of(), null, null, null, textureMask, useMultiplyMask);
+                        Set.copyOf(hidden), List.of(), null, null, false, null, null, null, textureMask, useMultiplyMask);
             }
             JsonObject config = root.getAsJsonObject("animation_system_config");
             JsonObject blink = object(config, "eye_blink");
@@ -925,8 +967,10 @@ public final class FormGeoModel extends GeoModel<FormGeoAnimatable> {
             }
             String firstPersonLeft = null;
             String firstPersonRight = null;
+            boolean firstPersonBindPose = false;
             JsonObject firstPerson = object(config, "first_person_render");
             if (firstPerson != null) {
+                firstPersonBindPose = firstPerson.has("use_bind_pose") && firstPerson.get("use_bind_pose").getAsBoolean();
                 if (firstPerson.has("left_arm")) {
                     firstPersonLeft = firstPerson.get("left_arm").getAsString();
                 }
@@ -934,6 +978,7 @@ public final class FormGeoModel extends GeoModel<FormGeoAnimatable> {
                     firstPersonRight = firstPerson.get("right_arm").getAsString();
                 }
             }
+            JsonObject shoulders = object(config, "parrot_pos");
             NeckConfig neck = null;
             if (config.has("neck_config") && config.get("neck_config").isJsonObject()) {
                 try {
@@ -945,7 +990,8 @@ public final class FormGeoModel extends GeoModel<FormGeoAnimatable> {
                     chains(object(config, "wing_l")), chains(object(config, "wing_r")),
                     eyeBones(blink),
                     number(blink, "open_scale", 1.0F), number(blink, "close_scale", 0.01F),
-                    Set.copyOf(hidden), List.copyOf(extraBones), firstPersonLeft, firstPersonRight, neck,
+                    Set.copyOf(hidden), List.copyOf(extraBones), firstPersonLeft, firstPersonRight,
+                    firstPersonBindPose, ShoulderBind.of(object(shoulders, "l")), ShoulderBind.of(object(shoulders, "r")), neck,
                     textureMask, useMultiplyMask);
         }
 

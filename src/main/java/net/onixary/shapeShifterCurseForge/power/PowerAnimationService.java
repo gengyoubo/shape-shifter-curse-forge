@@ -16,6 +16,8 @@ public final class PowerAnimationService {
             "shape-shifter-curse", "attach_side");
     public static final ResourceLocation ATTACH_BOTTOM = ResourceLocation.fromNamespaceAndPath(
             "shape-shifter-curse", "attach_bottom");
+    public static final ResourceLocation ANTLER_BLOCK = ResourceLocation.fromNamespaceAndPath(
+            "shape-shifter-curse", "antler_block");
 
     private static final Map<UUID, Playback> PLAYBACKS = new HashMap<>();
 

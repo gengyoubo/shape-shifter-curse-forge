@@ -38,6 +38,9 @@ public final class TransformativeSpawnPlacementEvents {
         event.register(ModEntities.TRANSFORMATIVE_WOLF.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, TransformativeSpawnPlacementEvents::canSpawnWolf,
                 SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(ModEntities.TRANSFORMATIVE_DEER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, net.minecraft.world.entity.animal.Animal::checkAnimalSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     private static boolean canSpawnBat(EntityType<TransformativeBatEntity> type, LevelAccessor level,

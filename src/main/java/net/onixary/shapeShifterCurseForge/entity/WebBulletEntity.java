@@ -76,6 +76,7 @@ public final class WebBulletEntity extends ThrowableItemProjectile {
     @Override
     protected void onHitEntity(EntityHitResult hitResult) {
         super.onHitEntity(hitResult);
+        if (level().isClientSide) return;
         if (hitResult.getEntity() instanceof LivingEntity target) {
             int duration = 40 + tier * 40;
             int spindle = getOwner() instanceof net.minecraft.world.entity.player.Player player
@@ -145,6 +146,7 @@ public final class WebBulletEntity extends ThrowableItemProjectile {
     @Override
     protected void onHitBlock(BlockHitResult hitResult) {
         super.onHitBlock(hitResult);
+        if (level().isClientSide) return;
         if (level() instanceof ServerLevel serverLevel) {
             WebPowerActions.buildLadder(serverLevel, hitResult.getBlockPos(), hitResult.getDirection(), tier, buildTop);
         }

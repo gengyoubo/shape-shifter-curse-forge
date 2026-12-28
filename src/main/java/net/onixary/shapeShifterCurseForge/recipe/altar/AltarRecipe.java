@@ -15,6 +15,12 @@ public interface AltarRecipe extends Recipe<Container> {
         return (int) (((long) (progress + 1) * total / getRecipeTime())
                 - ((long) progress * total / getRecipeTime()));
     }
+    /** Every fuel unit one craft burns, whichever way the recipe states it. */
+    default int totalFuelUsage() {
+        return getTotalFuelCost() >= 0 ? getTotalFuelCost() : getFuelCost() * getRecipeTime();
+    }
+    /** Advancement the last user must have, or null. */
+    default net.minecraft.resources.ResourceLocation getRequiredAdvancement() { return null; }
     static int totalFuelCost(com.google.gson.JsonObject json, int time, int perTick) {
         int moondust = net.minecraft.util.GsonHelper.getAsInt(json, "moondust_cost", -1);
         if (time <= 0 || perTick < 0 || (long) time * perTick > Integer.MAX_VALUE

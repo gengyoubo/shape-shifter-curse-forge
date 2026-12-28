@@ -7,6 +7,7 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -36,13 +37,13 @@ public final class MachineJeiCategory extends AbstractRecipeCategory<MachineJeiR
     public void setRecipe(IRecipeLayoutBuilder builder, MachineJeiRecipe recipe, IFocusGroup focuses) {
         for (int i = 0; i < recipe.grid().size(); i++) {
             Ingredient ingredient = recipe.grid().get(i);
-            if (ingredient.isEmpty()) continue;
-            builder.addInputSlot(26 + (i % 3) * 18, 17 + (i / 3) * 18)
-                    .addItemStacks(Arrays.asList(ingredient.getItems()));
+            // Empty slots stay in the layout, so a slot view's index is its altar slot.
+            var slot = builder.addInputSlot(26 + (i % 3) * 18, 17 + (i / 3) * 18);
+            if (!ingredient.isEmpty()) slot.addItemStacks(AltarIngredientExamples.forSlot(ingredient, i));
         }
+        var catalystSlot = builder.addInputSlot(97, 22);
         if (recipe.catalyst() != null && !recipe.catalyst().isEmpty()) {
-            builder.addInputSlot(97, 22)
-                    .addRichTooltipCallback((slot, tooltip) -> tooltip.add(
+            catalystSlot.addRichTooltipCallback((slot, tooltip) -> tooltip.add(
                             Component.translatable("gui.shape_shifter_curse.altar.catalyst")))
                     .addItemStacks(Arrays.asList(recipe.catalyst().getItems()));
         }
@@ -61,7 +62,18 @@ public final class MachineJeiCategory extends AbstractRecipeCategory<MachineJeiR
             tooltip.add(Component.translatable("gui.shape_shifter_curse.jei.altar.time", recipe.recipeTime() / 20.0D));
             tooltip.add(Component.translatable("gui.shape_shifter_curse.jei.altar.moondust",
                     recipe.fuelCost() / (double) FUEL_PER_MOONDUST));
+            if (recipe.requiredAdvancement() != null) {
+                tooltip.add(Component.translatable("gui.shape_shifter_curse.jei.altar.requires_advancement",
+                        advancementName(recipe.requiredAdvancement())));
+            }
         }
+    }
+
+    private static Component advancementName(ResourceLocation id) {
+        var connection = Minecraft.getInstance().getConnection();
+        var advancement = connection == null ? null : connection.getAdvancements().getAdvancements().get(id);
+        return advancement == null || advancement.getDisplay() == null
+                ? Component.literal(id.toString()) : advancement.getDisplay().getTitle();
     }
 
     @Override

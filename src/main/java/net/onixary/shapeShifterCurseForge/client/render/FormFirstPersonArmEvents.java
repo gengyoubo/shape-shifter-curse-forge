@@ -83,19 +83,22 @@ public final class FormFirstPersonArmEvents {
         if (armBone.isEmpty()) {
             return hideVanillaArm;
         }
-        GeoBone geoBone = armBone.get();
+        boolean bindPose = model.firstPersonBindPose();
+        GeoBone geoBone = bindPose ? FormGeoModel.copyBindPose(armBone.get(), null) : armBone.get();
         renderer.setPlayer(player);
         FormGeoAnimatable animatable = renderer.getAnimatable();
         BoneSnapshot previousPose = new BoneSnapshot(geoBone);
         poseStack.pushPose();
         try {
-            FormGeoModel.resetToInitial(geoBone);
-            geoBone.setPosX(geoBone.getPosX() - armPart.x + (right ? -5.0F : 5.0F));
-            geoBone.setPosY(geoBone.getPosY() - armPart.y + 2.0F);
-            geoBone.setPosZ(geoBone.getPosZ() - armPart.z);
-            geoBone.setRotX(armPart.xRot);
-            geoBone.setRotY(-armPart.yRot);
-            geoBone.setRotZ(-armPart.zRot);
+            if (!bindPose) {
+                FormGeoModel.resetToInitial(geoBone);
+                geoBone.setPosX(geoBone.getPosX() - armPart.x + (right ? -5.0F : 5.0F));
+                geoBone.setPosY(geoBone.getPosY() - armPart.y + 2.0F);
+                geoBone.setPosZ(geoBone.getPosZ() - armPart.z);
+                geoBone.setRotX(armPart.xRot);
+                geoBone.setRotY(-armPart.yRot);
+                geoBone.setRotZ(-armPart.zRot);
+            }
             poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
             poseStack.translate(0.0D, -1.51D, 0.0D);
 
@@ -118,7 +121,7 @@ public final class FormFirstPersonArmEvents {
         } catch (RuntimeException ignored) {
             // A first-person arm must never break hand rendering.
         } finally {
-            FormGeoModel.applySnapshot(geoBone, previousPose);
+            if (!bindPose) FormGeoModel.applySnapshot(geoBone, previousPose);
             poseStack.popPose();
         }
         return hideVanillaArm;

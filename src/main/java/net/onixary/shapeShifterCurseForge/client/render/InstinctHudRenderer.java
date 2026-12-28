@@ -43,7 +43,7 @@ public final class InstinctHudRenderer {
     @SubscribeEvent
     public static void render(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || !InstinctClientState.visible()) return;
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.player.isSpectator() || !InstinctClientState.visible()) return;
 
         GuiGraphics graphics = event.getGuiGraphics();
         int x = HudPosition.x(graphics.guiWidth(), SscClientConfig.INSTINCT_POSITION.get(), SscClientConfig.INSTINCT_OFFSET_X.get());

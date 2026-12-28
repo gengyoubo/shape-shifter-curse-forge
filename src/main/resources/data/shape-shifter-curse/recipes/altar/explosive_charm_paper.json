@@ -16,5 +16,12 @@
   "moondust_cost": 0,
   "catalyst": {
     "item": "shape-shifter-curse:foxfire_catalyst_core"
+  },
+  "transfer_nbt": {
+    "index": 0,
+    "transfer_all_nbt": false,
+    "transfer_nbt_keys": [
+      "Enchantments"
+    ]
   }
 }

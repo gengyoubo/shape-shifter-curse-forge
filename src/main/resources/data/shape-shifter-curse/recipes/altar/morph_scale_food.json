@@ -1,0 +1,6 @@
+{
+  "type": "shape-shifter-curse:altar_mark",
+  "food": true,
+  "time": 200,
+  "fuel_cost": 1
+}

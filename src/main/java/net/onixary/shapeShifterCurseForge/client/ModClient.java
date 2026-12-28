@@ -49,6 +49,8 @@ public final class ModClient {
         event.registerEntityRenderer(ModEntities.TRANSFORMATIVE_SPIDER.get(),
                 net.onixary.shapeShifterCurseForge.client.render.TransformativeMobRenderers.Spider::new);
         event.registerEntityRenderer(ModEntities.TRANSFORMATIVE_WOLF.get(), WolfRenderer::new);
+        event.registerEntityRenderer(ModEntities.TRANSFORMATIVE_DEER.get(),
+                net.onixary.shapeShifterCurseForge.client.render.TransformativeDeerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.FORM_ATTUNER.get(), FormAttunerBeamRenderer::new);
     }
 

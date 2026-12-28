@@ -92,13 +92,32 @@ public class BookOfShapeShifterScreenV2_P1 extends Screen implements WidgetEXUti
         this.addRenderableWidget(new StringWidget(
                 bookPosX + 142 * bookScale, bookPosY + 11 * bookScale, 176 * bookScale, 8 * bookScale,
                 CodexData.headerAppearance, this.font).setColor(headerTextColor));
+        // A commissioned form keeps two rows for its credit below the text.
+        Component commission = CodexData.getCommissionText(this.currentPlayer);
+        boolean showCommission = !commission.getString().isBlank();
+        int commissionY = bookPosY + 196 * bookScale;
+        int appearanceRows = 20 * bookScale;
+        if (showCommission) {
+            appearanceRows = Math.min(appearanceRows, 167 * bookScale / Math.max(1, Math.round(9 * scale)));
+        }
         ScaleScrollTextWidget appearanceLabel = new ScaleScrollTextWidget(
-                bookPosX + 142 * bookScale, bookPosY + 26 * bookScale, 176 * bookScale, 20 * bookScale,
+                bookPosX + 142 * bookScale, bookPosY + 26 * bookScale, 176 * bookScale, appearanceRows,
                 scale, CodexData.getContentText(CodexData.ContentType.APPEARANCE, this.currentPlayer), this.font)
                 .shadow(false).setTextColor(defaultTextColor);
         appearanceLabel.setEnableScrollableIconRender(true);
         this.getWidgetList().add(appearanceLabel);
         this.addRenderableWidget(appearanceLabel);
+        if (showCommission) {
+            int iconX = bookPosX + 148 * bookScale;
+            int iconSize = 6 * bookScale;
+            this.addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> graphics.blit(CURSED_MOON_ICON_TEXTURE,
+                    iconX, commissionY, iconSize, iconSize, 8, 0, 8, 8, 16, 8));
+            ScaleScrollTextWidget credit = new ScaleScrollTextWidget(
+                    iconX + 8 * bookScale, commissionY + bookScale, 156 * bookScale, 2, scale, commission, this.font)
+                    .shadow(false).setTextColor(defaultTextColor);
+            this.getWidgetList().add(credit);
+            this.addRenderableWidget(credit);
+        }
         // Next page button
         int nextPageButtonSizeX = 15 * bookScale;
         int nextPageButtonSizeY = 30 * bookScale;

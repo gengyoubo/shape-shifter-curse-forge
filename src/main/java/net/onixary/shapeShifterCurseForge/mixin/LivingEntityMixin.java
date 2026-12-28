@@ -16,6 +16,7 @@ import net.onixary.shapeShifterCurseForge.power.FormPowerRuntime;
 import net.onixary.shapeShifterCurseForge.power.FormPowerEvents;
 import net.onixary.shapeShifterCurseForge.power.ClimbingExService;
 import net.onixary.shapeShifterCurseForge.power.LivingEntityJumpState;
+import net.onixary.shapeShifterCurseForge.power.ModifyAttributePowers;
 import net.onixary.shapeShifterCurseForge.power.MovementPowerService;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -112,11 +113,38 @@ public abstract class LivingEntityMixin implements LivingEntityJumpState {
     private boolean ssc$jumpStartedOnBlock;
     @Unique
     private boolean ssc$virtualShieldBlocked;
+    @Unique
+    private int ssc$virtualShieldThorns;
+    @Unique
+    private ModifyAttributePowers ssc$modifyAttributes;
+
+    /** Apoli's {@code modify_attribute} changes the finished attribute value instead of adding a modifier. */
+    @Inject(method = "getAttributeValue(Lnet/minecraft/world/entity/ai/attributes/Attribute;)D",
+            at = @At("RETURN"), cancellable = true)
+    private void ssc$modifyAttribute(net.minecraft.world.entity.ai.attributes.Attribute attribute,
+                                     CallbackInfoReturnable<Double> cir) {
+        // LivingEntity's constructor already reads max health, before the player has a form.
+        if (!((Object) this instanceof Player player) || player.tickCount == 0) return;
+        if (ssc$modifyAttributes == null) ssc$modifyAttributes = new ModifyAttributePowers();
+        double value = cir.getReturnValue();
+        double modified = ssc$modifyAttributes.apply(player, attribute, value);
+        if (modified != value) cir.setReturnValue(modified);
+    }
+
+    @Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
+    private void ssc$preventClimbing(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player && FormPowerRegistry.has(player, ssc$NO_CLIMB)) cir.setReturnValue(false);
+    }
+
+    @Unique
+    private static final net.minecraft.resources.ResourceLocation ssc$NO_CLIMB =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("shape-shifter-curse", "no_climb");
 
     @Inject(method = "hurt", at = @At("HEAD"))
     private void ssc$resetVirtualShieldBlock(DamageSource source, float amount,
                                              CallbackInfoReturnable<Boolean> cir) {
         ssc$virtualShieldBlocked = false;
+        ssc$virtualShieldThorns = 0;
     }
 
     @Inject(method = "hurt", at = @At("RETURN"))
@@ -132,15 +160,24 @@ public abstract class LivingEntityMixin implements LivingEntityJumpState {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self instanceof Player player && FormPowerEvents.blocksWithVirtualShield(player, source)) {
             ssc$virtualShieldBlocked = true;
+            ssc$virtualShieldThorns = FormPowerEvents.virtualShieldThorns(player);
             cir.setReturnValue(true);
         }
     }
 
     @Redirect(method = "hurt", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;hurtCurrentlyUsedShield(F)V"), require = 1)
-    private void ssc$preserveRealShieldDurability(LivingEntity instance, float amount) {
-        if (!ssc$virtualShieldBlocked) this.hurtCurrentlyUsedShield(amount);
+    private void ssc$preserveRealShieldDurability(LivingEntity instance, float amount,
+                                                  DamageSource source, float damage) {
+        if (!ssc$virtualShieldBlocked) {
+            this.hurtCurrentlyUsedShield(amount);
+            return;
+        }
         ssc$virtualShieldBlocked = false;
+        // Clear the flag first: thorns can hurt the attacker and re-enter damage handling.
+        int thorns = ssc$virtualShieldThorns;
+        ssc$virtualShieldThorns = 0;
+        FormPowerEvents.applyShieldThorns(instance, source, thorns);
     }
 
     /** Forge replaces vanilla's baseTick air update with ForgeHooks.onLivingBreathe. */

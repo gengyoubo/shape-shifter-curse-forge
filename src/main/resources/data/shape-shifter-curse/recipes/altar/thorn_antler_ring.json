@@ -1,0 +1,33 @@
+{
+  "type": "shape-shifter-curse:altar_shaped",
+  "pattern": [
+    " B ",
+    "AMA",
+    " A "
+  ],
+  "key": {
+    "B": {
+      "type": "forge:partial_nbt",
+      "item": "minecraft:enchanted_book",
+      "nbt": {
+        "StoredEnchantments": [
+          {
+            "id": "minecraft:thorns"
+          }
+        ]
+      }
+    },
+    "M": {
+      "item": "shape-shifter-curse:moondust_crystal_shard"
+    },
+    "A": {
+      "item": "minecraft:vine"
+    }
+  },
+  "result": {
+    "item": "shape-shifter-curse:thorn_antler_ring",
+    "count": 1
+  },
+  "time": 100,
+  "fuel_cost": 40
+}

@@ -9,9 +9,16 @@
     "item": "shape-shifter-curse:charm_of_reverse_thermometer_plus",
     "count": 1
   },
-  "time": 600,
+  "time": 800,
   "moondust_cost": 16,
   "catalyst": {
     "item": "shape-shifter-curse:frost_catalyst_core"
+  },
+  "transfer_nbt": {
+    "index": 0,
+    "transfer_all_nbt": false,
+    "transfer_nbt_keys": [
+      "Enchantments"
+    ]
   }
 }

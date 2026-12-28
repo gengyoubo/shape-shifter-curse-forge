@@ -99,6 +99,7 @@ public final class CursedMoonService {
     }
 
     public static void applyStartCursedMoonEffect(ServerPlayer player) {
+        if (player.isSpectator()) return;
         SscApi.currentForm(player).ifPresent(data -> {
             if (data.isCursedMoonApplied()) {
                 return;

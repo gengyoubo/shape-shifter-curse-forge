@@ -20,8 +20,20 @@ public record FormDefinition(
         Set<String> flags,
         float fallProtectionDistance,
         float jumpVelocityAddition,
-        boolean fullyCustomModel
+        boolean fullyCustomModel,
+        float hitboxWidthScale,
+        float hitboxHeightScale
 ) {
+    /** Hitbox scales sit on top of {@link #widthScale}/{@link #heightScale} and never touch the model. */
+    public FormDefinition(ResourceLocation id, ResourceLocation groupId, int tier, int weight,
+                           FormBodyType bodyType, float widthScale, float heightScale, float eyeScale,
+                           Set<String> flags, float fallProtectionDistance, float jumpVelocityAddition,
+                           boolean fullyCustomModel) {
+        // Fabric's normal form uses the eye scale for the hitbox height as well.
+        this(id, groupId, tier, weight, bodyType, widthScale, heightScale, eyeScale, flags,
+                fallProtectionDistance, jumpVelocityAddition, fullyCustomModel, 1.0F, eyeScale);
+    }
+
     /** Primary progression accessor. */
     public int stage() {
         return tier;

@@ -88,6 +88,18 @@ public abstract class PlayerRendererBodyMixin {
             poseStack.scale(form.widthScale(), form.heightScale(), form.widthScale());
         }
     }
+
+    /** Fabric's no_vanilla_scale_modify flag: undo the player model's 0.9375 for forms drawn at full size. */
+    @Inject(method = "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V",
+            at = @At("RETURN"))
+    private void ssc$undoVanillaScale(AbstractClientPlayer player, PoseStack poseStack, float partialTick,
+                                      CallbackInfo ci) {
+        if (FormManager.current(player).hasFlag("no_vanilla_scale_modify")) {
+            float scale = 1.0F / 0.9375F;
+            poseStack.scale(scale, scale, scale);
+        }
+    }
+
     @Redirect(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/player/AbstractClientPlayer;getSwimAmount(F)F"))

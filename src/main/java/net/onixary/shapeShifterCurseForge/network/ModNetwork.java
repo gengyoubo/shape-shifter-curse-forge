@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public final class ModNetwork {
-    private static final String PROTOCOL_VERSION = "14";
+    private static final String PROTOCOL_VERSION = "16";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(ShapeShifterCurseForge.RESOURCE_NAMESPACE, "main"),
@@ -237,6 +237,15 @@ public final class ModNetwork {
         CHANNEL.registerMessage(30, SelectMirrorFormPacket.class,
                 SelectMirrorFormPacket::encode, SelectMirrorFormPacket::decode, SelectMirrorFormPacket::handle,
                 Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(31, WorldDepthPulsePacket.class,
+                WorldDepthPulsePacket::encode, WorldDepthPulsePacket::decode, WorldDepthPulsePacket::handle,
+                Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(32, EntityMarkerPacket.class,
+                EntityMarkerPacket::encode, EntityMarkerPacket::decode, EntityMarkerPacket::handle,
+                Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(33, PowerDefinitionsPacket.class,
+                PowerDefinitionsPacket::encode, PowerDefinitionsPacket::decode, PowerDefinitionsPacket::handle,
+                Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendOpenRippleMirror(ServerPlayer player, java.util.List<ResourceLocation> forms) {

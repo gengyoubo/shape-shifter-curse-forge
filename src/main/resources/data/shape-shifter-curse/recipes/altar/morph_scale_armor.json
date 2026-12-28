@@ -1,0 +1,8 @@
+{
+  "type": "shape-shifter-curse:altar_mark",
+  "catalyst": {
+    "item": "shape-shifter-curse:morphscale_catalyst_core"
+  },
+  "time": 800,
+  "fuel_cost": 32
+}

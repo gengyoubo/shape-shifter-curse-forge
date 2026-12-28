@@ -36,6 +36,13 @@ public final class ClientPacketHandlers {
         var player = Minecraft.getInstance().player;
         if (player != null) net.onixary.shapeShifterCurseForge.power.FormActivePowerService.acceptClientResource(player, id, value);
     }
+    public static void startDepthPulse(ResourceLocation shader, net.minecraft.world.phys.Vec3 origin, int ticks, float range) {
+        net.onixary.shapeShifterCurseForge.client.effect.WorldDepthPulse.start(origin, shader, ticks, range);
+    }
+    public static void markEntity(UUID target, int slotMask, int ticks) {
+        net.onixary.shapeShifterCurseForge.client.effect.EntityMarkers.showTarget(
+                Minecraft.getInstance().level, target, slotMask, ticks);
+    }
     public static void applyFrostDive(boolean diving) {
         var player = Minecraft.getInstance().player;
         if (player != null) net.onixary.shapeShifterCurseForge.power.FrostDiveService.setClientDiving(player, diving);

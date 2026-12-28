@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 /** Shared morph-scale recognition for smithing and equipment restrictions. */
 public final class MorphScaleItems {
     public static final String MARKER_KEY = "MorphScaleItem";
+    public static final String FOOD_MARKER_KEY = "MorphScaleFood";
     private static final TagKey<Item> ITEMS = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("shape-shifter-curse", "morph_scale_item"));
 
@@ -20,7 +21,7 @@ public final class MorphScaleItems {
 
     public static boolean isMorphScaleFood(ItemStack stack) {
         var tag = stack.getTag();
-        return isMorphScaleItem(stack) || tag != null && tag.getBoolean("MorphScaleFood");
+        return isMorphScaleItem(stack) || tag != null && tag.getBoolean(FOOD_MARKER_KEY);
     }
 
     /** Keep equipment marked by earlier Forge versions and add-ons usable. */

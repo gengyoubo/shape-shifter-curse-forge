@@ -37,16 +37,17 @@ public class AltarShapedRecipe implements AltarRecipe {
     private final int fuelCost;
     private final int totalFuelCost;
     private final ResourceLocation requireAdvancement;
+    private final NbtTransfer transfer;
 
     public AltarShapedRecipe(ResourceLocation id, int width, int height, NonNullList<Ingredient> ingredients,
                              ItemStack result, Ingredient catalyst, int recipeTime, int fuelCost,
                              ResourceLocation requireAdvancement) {
-        this(id, width, height, ingredients, result, catalyst, recipeTime, fuelCost, requireAdvancement, -1);
+        this(id, width, height, ingredients, result, catalyst, recipeTime, fuelCost, requireAdvancement, -1, null);
     }
 
     public AltarShapedRecipe(ResourceLocation id, int width, int height, NonNullList<Ingredient> ingredients,
                              ItemStack result, Ingredient catalyst, int recipeTime, int fuelCost,
-                             ResourceLocation requireAdvancement, int totalFuelCost) {
+                             ResourceLocation requireAdvancement, int totalFuelCost, NbtTransfer transfer) {
         this.id = id;
         this.width = width;
         this.height = height;
@@ -57,12 +58,14 @@ public class AltarShapedRecipe implements AltarRecipe {
         this.fuelCost = fuelCost;
         this.totalFuelCost = totalFuelCost;
         this.requireAdvancement = requireAdvancement;
+        this.transfer = transfer;
     }
 
     @Override public int getRecipeTime() { return recipeTime; }
     @Override public int getFuelCost() { return fuelCost; }
     @Override public int getTotalFuelCost() { return totalFuelCost; }
     @Override public Ingredient getCatalyst() { return catalyst; }
+    @Override public ResourceLocation getRequiredAdvancement() { return requireAdvancement; }
 
     @Override
     public boolean canCraft(Player player) {
@@ -103,7 +106,15 @@ public class AltarShapedRecipe implements AltarRecipe {
 
     @Override public boolean canCraftInDimensions(int w, int h) { return w >= width && h >= height; }
 
-    @Override public ItemStack assemble(Container inv, RegistryAccess access) { return result.copy(); }
+    @Override
+    public ItemStack assemble(Container inv, RegistryAccess access) {
+        ItemStack output = result.copy();
+        if (transfer != null) {
+            int index = transfer.ingredient();
+            transfer.apply(inv.getItem(index % width + index / width * 3), output);
+        }
+        return output;
+    }
     @Override public ItemStack getResultItem(RegistryAccess access) { return result.copy(); }
     @Override public ResourceLocation getId() { return id; }
     @Override public RecipeSerializer<?> getSerializer() { return ModRecipeSerializers.ALTAR_SHAPED.get(); }
@@ -143,7 +154,12 @@ public class AltarShapedRecipe implements AltarRecipe {
             int fuel = GsonHelper.getAsInt(json, "fuel_cost", 1);
             int totalFuel = AltarRecipe.totalFuelCost(json, time, fuel);
             ItemStack out = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
-            return new AltarShapedRecipe(id, width, height, ings, out, catalyst, time, fuel, adv, totalFuel);
+            NbtTransfer transfer = null;
+            if (json.has("transfer_nbt")) {
+                JsonObject data = GsonHelper.getAsJsonObject(json, "transfer_nbt");
+                transfer = NbtTransfer.fromJson(data, symbolIndex(pattern, data));
+            }
+            return new AltarShapedRecipe(id, width, height, ings, out, catalyst, time, fuel, adv, totalFuel, transfer);
         }
 
         @Override
@@ -160,7 +176,7 @@ public class AltarShapedRecipe implements AltarRecipe {
             int time = buf.readVarInt();
             int fuel = buf.readVarInt();
             int totalFuel = buf.readInt();
-            return new AltarShapedRecipe(id, width, height, ings, out, cat, time, fuel, adv, totalFuel);
+            return new AltarShapedRecipe(id, width, height, ings, out, cat, time, fuel, adv, totalFuel, NbtTransfer.fromNetwork(buf));
         }
 
         @Override
@@ -184,6 +200,19 @@ public class AltarShapedRecipe implements AltarRecipe {
             buf.writeVarInt(recipe.recipeTime);
             buf.writeVarInt(recipe.fuelCost);
             buf.writeInt(recipe.totalFuelCost);
+            NbtTransfer.toNetwork(buf, recipe.transfer);
+        }
+
+        /** Fabric names the source by pattern symbol plus its occurrence number. */
+        private static int symbolIndex(String[] pattern, JsonObject data) {
+            String symbol = GsonHelper.getAsString(data, "pattern");
+            if (symbol.length() != 1) throw new JsonParseException("transfer_nbt.pattern must be exactly 1 character");
+            int remaining = GsonHelper.getAsInt(data, "index", 0);
+            String cells = String.join("", pattern);
+            int found = cells.indexOf(symbol);
+            while (found >= 0 && remaining-- > 0) found = cells.indexOf(symbol, found + 1);
+            if (found < 0) throw new JsonParseException("transfer_nbt.pattern '" + symbol + "' not found");
+            return found;
         }
 
         private static String[] readPattern(com.google.gson.JsonArray array) {

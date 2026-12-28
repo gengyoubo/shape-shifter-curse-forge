@@ -18,6 +18,7 @@ import net.onixary.shapeShifterCurseForge.entity.WebBulletEntity;
 import net.onixary.shapeShifterCurseForge.entity.AnubisWolfMinionEntity;
 import net.onixary.shapeShifterCurseForge.entity.TransformativeAxolotlEntity;
 import net.onixary.shapeShifterCurseForge.entity.TransformativeBatEntity;
+import net.onixary.shapeShifterCurseForge.entity.TransformativeDeerEntity;
 import net.onixary.shapeShifterCurseForge.entity.TransformativeOcelotEntity;
 import net.onixary.shapeShifterCurseForge.entity.TransformativeSpiderEntity;
 import net.onixary.shapeShifterCurseForge.entity.TransformativeWolfEntity;
@@ -55,6 +56,8 @@ public final class ModEntities {
             () -> EntityType.Builder.of(TransformativeSpiderEntity::new, MobCategory.MONSTER).sized(0.7F, 0.45F).build("transformative_spider"));
     public static final RegistryObject<EntityType<TransformativeWolfEntity>> TRANSFORMATIVE_WOLF = ENTITIES.register("transformative_wolf",
             () -> EntityType.Builder.of(TransformativeWolfEntity::new, MobCategory.CREATURE).sized(0.6F, 0.85F).build("transformative_wolf"));
+    public static final RegistryObject<EntityType<TransformativeDeerEntity>> TRANSFORMATIVE_DEER = ENTITIES.register("t_deer",
+            () -> EntityType.Builder.of(TransformativeDeerEntity::new, MobCategory.CREATURE).sized(0.7F, 1.4F).build("t_deer"));
 
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
@@ -65,6 +68,7 @@ public final class ModEntities {
         event.put(TRANSFORMATIVE_OCELOT.get(), TransformativeOcelotEntity.createAttributes().build());
         event.put(TRANSFORMATIVE_SPIDER.get(), TransformativeSpiderEntity.createAttributes().build());
         event.put(TRANSFORMATIVE_WOLF.get(), TransformativeWolfEntity.createAttributes().build());
+        event.put(TRANSFORMATIVE_DEER.get(), TransformativeDeerEntity.createAttributes().build());
     }
 
     private ModEntities() {

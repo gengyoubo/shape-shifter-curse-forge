@@ -378,7 +378,9 @@ public final class FormUpgradeScreen extends Screen {
         if (perk == null || !perk.implemented() || unlockedPerks.contains(perkId)) {
             return false;
         }
-        if (perk.requiredAttunerLevel() > tier) {
+        var viewer = net.minecraft.client.Minecraft.getInstance().player;
+        if (viewer == null || !net.onixary.shapeShifterCurseForge.other.perk.PerkService
+                .meetsAttunerTier(viewer, tier, perk.requiredAttunerLevel())) {
             return false;
         }
         return unlockedPerks.containsAll(tree.previous(perkId));

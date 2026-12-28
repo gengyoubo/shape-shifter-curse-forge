@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
+import net.onixary.shapeShifterCurseForge.power.StepSoundPowers;
 import net.onixary.shapeShifterCurseForge.power.FormPowerRegistry;
 import net.onixary.shapeShifterCurseForge.power.FormPowerRuntime;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@SuppressWarnings("StatementWithEmptyBody")
 @Mixin(Entity.class)
 public abstract class CancelEntityStepSoundMixin {
     @Unique
@@ -46,28 +46,14 @@ public abstract class CancelEntityStepSoundMixin {
     }
 
     @Inject(method = "playStepSound", at = @At("HEAD"), cancellable = true)
-    private void ssc$disableStepSound(BlockPos pos, BlockState state, CallbackInfo ci) {
-        if ((Object) this instanceof Player player) {
-            final boolean[] hasPower = {false};
-            FormPowerRegistry.visitActive(player, (id, power) -> {
-                if ("apoli:action_on_land".equals(FormPowerRegistry.typeOf(power))) {
-                    // Fabric's NoStepSoundPower is mapped to apoli:no_step_sound or similar; check generic
-                }
-                if ("shape-shifter-curse:no_step_sound".equals(FormPowerRegistry.typeOf(power))
-                        || "apoli:play_sound".equals(FormPowerRegistry.typeOf(power))) {
-                    // Fallback: many forms use no_step_sound via custom power type
-                }
-                if ("shape-shifter-curse:no_step_sound".equals(FormPowerRegistry.typeOf(power))
-                        && FormPowerRuntime.test(player, player, power.getAsJsonObject("condition"))) {
-                    hasPower[0] = true;
-                }
-                if ("apoli:no_step_sound".equals(FormPowerRegistry.typeOf(power))) {
-                    hasPower[0] = true;
-                }
-            });
-            if (hasPower[0]) {
-                ci.cancel();
-            }
-        }
+    private void ssc$replaceStepSound(BlockPos pos, BlockState state, CallbackInfo ci) {
+        if ((Object) this instanceof Player player && StepSoundPowers.replace(player)) ci.cancel();
+    }
+
+    /** Snow layers, moss carpets and the like play through a separate method (signature patched by Forge). */
+    @Inject(method = "playCombinationStepSounds", at = @At("HEAD"), cancellable = true, remap = false)
+    private void ssc$replaceCombinationStepSounds(BlockState primary, BlockState secondary, BlockPos primaryPos,
+                                                   BlockPos secondaryPos, CallbackInfo ci) {
+        if ((Object) this instanceof Player player && StepSoundPowers.replace(player)) ci.cancel();
     }
 }

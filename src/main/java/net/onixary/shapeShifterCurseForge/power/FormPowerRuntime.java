@@ -158,9 +158,32 @@ public final class FormPowerRuntime {
             case "shape-shifter-curse:must_crawling" -> mustCrawl(actor, condition);
             case "shape-shifter-curse:check_accessory" -> checkAccessory(actor, condition);
             case "shape-shifter-curse:has_accessory" -> hasAccessory(actor, condition);
+            case "shape-shifter-curse:equip_accessory" -> wearsAccessory(actor, condition);
+            case "shape-shifter-curse:sky_visible_through_leaves" ->
+                    skyVisibleThroughLeaves(actor, intValue(condition, "max_height", 16));
+            case "shape-shifter-curse:can_spawn_hostile_nearby" -> HostileAmbushService.canSpawn(actor, condition);
+            case "shape-shifter-curse:timer_comparison" -> {
+                int time = PowerTimers.time(actor, ResourceLocation.tryParse(stringValue(condition, "timer_id", "")));
+                yield time >= 0 && compare(time, condition);
+            }
+            case "apoli:predicate" -> matchesLootPredicate(actor, condition);
+            case "apoli:daytime" -> actor.level().getDayTime() % 24000L < 13000L;
+            case "apoli:dimension" -> actor.level().dimension().location().toString()
+                    .equals(stringValue(condition, "dimension", ""));
+            case "apoli:using_item" -> actor.isUsingItem() && (!condition.has("item_condition")
+                    || matchesItem(actor.getUseItem(), condition.getAsJsonObject("item_condition")));
+            case "apoli:relative_health" -> compare(actor.getHealth() / actor.getMaxHealth(), condition);
+            case "apoli:living" -> target == null || target instanceof LivingEntity;
+            case "apoli:tamed" -> target instanceof net.minecraft.world.entity.TamableAnimal pet && pet.isTame()
+                    || target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse && horse.isTamed();
+            case "apoli:owner" -> ownedBy(actor, target);
+            // Players have no AI target; the swapped form asks whether the other entity hunts this player.
+            case "apoli:attack_target" -> false;
+            case "apoli:invert" -> testSwapped(actor, target, condition.getAsJsonObject("condition"));
             case "shape-shifter-curse:has_mana" -> FormActivePowerService.hasMana(actor,
                     floatValue(condition, "mana", 0.0F));
-            case "shape-shifter-curse:mana_compare" -> compare(FormActivePowerService.mana(actor), condition);
+            case "shape-shifter-curse:mana_compare" -> FormActivePowerService.matchesManaType(actor, condition)
+                    && compare(FormActivePowerService.mana(actor), condition);
             case "shape-shifter-curse:enemy" -> target instanceof LivingEntity living && living.isAlive()
                     && actor != target && !actor.isAlliedTo(target)
                     && !(target instanceof net.minecraft.world.entity.TamableAnimal pet && actor.getUUID().equals(pet.getOwnerUUID()))
@@ -182,6 +205,90 @@ public final class FormPowerRuntime {
             default -> false;
         };
         return (condition.has("inverted") && condition.get("inverted").getAsBoolean()) != result;
+    }
+
+    private static boolean ownedBy(Player actor, Entity target) {
+        return target instanceof Projectile projectile && projectile.getOwner() == actor
+                || target instanceof net.minecraft.world.entity.OwnableEntity pet
+                && actor.getUUID().equals(pet.getOwnerUUID());
+    }
+
+    /** Bi-entity {@code invert}: evaluates the nested condition with the two entities exchanged. */
+    private static boolean testSwapped(Player actor, Entity target, JsonObject condition) {
+        if (target == null || condition == null) return false;
+        if ("apoli:attack_target".equals(FormPowerRegistry.typeOf(condition))) {
+            return inverted(condition, target instanceof net.minecraft.world.entity.Mob mob && mob.getTarget() == actor);
+        }
+        return target instanceof Player other && test(other, actor, condition);
+    }
+
+    private static boolean wearsAccessory(Player actor, JsonObject condition) {
+        String wanted = stringValue(condition, "accessory", "");
+        var slots = AccessoryUtils.getEntitySlots(actor, "auto");
+        if (slots == null) return false;
+        for (var stacks : slots.values()) {
+            for (ItemStack stack : stacks) {
+                if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(wanted)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Leaves overhead do not hide the sky, but a roof above them does. */
+    private static boolean skyVisibleThroughLeaves(Player actor, int maxHeight) {
+        var level = actor.level();
+        BlockPos.MutableBlockPos pos = BlockPos.containing(actor.getEyePosition()).mutable();
+        // Eyes just above a water surface can still sit inside the water block's empty top.
+        if (level.canSeeSky(pos) || level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.WATER)
+                && level.canSeeSky(pos.above())) return true;
+        if (!level.canSeeSky(pos.above(maxHeight + 1))) return false;
+        boolean leaves = false;
+        for (int i = 0; i < maxHeight; i++) {
+            BlockState state = level.getBlockState(pos.move(net.minecraft.core.Direction.UP));
+            if (state.isAir()) continue;
+            if (!state.is(net.minecraft.tags.BlockTags.LEAVES)) return false;
+            leaves = true;
+        }
+        return leaves;
+    }
+
+    private static boolean matchesLootPredicate(Player actor, JsonObject condition) {
+        ResourceLocation id = ResourceLocation.tryParse(stringValue(condition, "predicate", ""));
+        if (id == null || !(actor.level() instanceof net.minecraft.server.level.ServerLevel level)) return false;
+        var predicate = level.getServer().getLootData()
+                .getElement(net.minecraft.world.level.storage.loot.LootDataType.PREDICATE, id);
+        if (predicate == null) return false;
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, actor.position())
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, actor)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.COMMAND);
+        return predicate.test(new net.minecraft.world.level.storage.loot.LootContext.Builder(params).create(null));
+    }
+
+    /** Runs a block action, such as the bite taken out of grazed plants. */
+    public static void executeBlock(net.minecraft.server.level.ServerLevel level, BlockPos pos, JsonObject action) {
+        if (action == null) return;
+        switch (FormPowerRegistry.typeOf(action)) {
+            case "apoli:and" -> {
+                JsonArray children = action.getAsJsonArray("actions");
+                if (children != null) for (JsonElement child : children) {
+                    if (child.isJsonObject()) executeBlock(level, pos, child.getAsJsonObject());
+                }
+            }
+            case "apoli:set_block" -> {
+                ResourceLocation id = ResourceLocation.tryParse(stringValue(action, "block", ""));
+                if (id != null && BuiltInRegistries.BLOCK.containsKey(id)) {
+                    level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.get(id).defaultBlockState());
+                }
+            }
+            case "apoli:execute_command" -> level.getServer().getCommands().performPrefixedCommand(
+                    level.getServer().createCommandSourceStack().withLevel(level).withPosition(Vec3.atCenterOf(pos))
+                            .withSuppressedOutput().withPermission(2), stringValue(action, "command", ""));
+            default -> {
+                String type = FormPowerRegistry.typeOf(action);
+                if (WARNED_ACTIONS.add(type)) LOGGER.warn("[ssc-power] No handler for block action type '{}'", type);
+            }
+        }
     }
 
     /** Apoli's moving condition honours per-axis flags (both default true). */
@@ -463,10 +570,22 @@ public final class FormPowerRuntime {
             case "shape-shifter-curse:invoke_accessory" -> invokeAccessory(actor, action);
             case "shape-shifter-curse:drop_accessory" -> dropAccessory(actor, action);
             case "shape-shifter-curse:set_item_cooldown" -> setItemCooldown(actor, action);
-            case "shape-shifter-curse:consume_mana" -> FormActivePowerService.consumeMana(actor,
-                    floatValue(action, "mana", 0.0F));
-            case "shape-shifter-curse:gain_mana" -> FormActivePowerService.gainMana(actor,
-                    floatValue(action, "mana", 0.0F));
+            case "shape-shifter-curse:consume_mana" -> {
+                float amount = floatValue(action, "mana", 0.0F);
+                if (!action.has("mana_type")) FormActivePowerService.consumeMana(actor, amount);
+                else if (FormActivePowerService.matchesManaType(actor, action)) FormActivePowerService.drainMana(actor, amount);
+            }
+            case "shape-shifter-curse:gain_mana" -> {
+                if (FormActivePowerService.matchesManaType(actor, action)) {
+                    FormActivePowerService.gainMana(actor, floatValue(action, "mana", 0.0F));
+                }
+            }
+            case "shape-shifter-curse:spawn_hostile_mob_nearby" -> HostileAmbushService.run(actor, action);
+            case "shape-shifter-curse:world_depth_pulse" -> DepthPulseService.start(actor, action);
+            case "shape-shifter-curse:timer_reset" -> PowerTimers.set(actor,
+                    ResourceLocation.tryParse(stringValue(action, "timer_id", "")), 0);
+            case "shape-shifter-curse:timer_set" -> PowerTimers.set(actor,
+                    ResourceLocation.tryParse(stringValue(action, "timer_id", "")), intValue(action, "value", 0));
             case "shape-shifter-curse:add_instinct" -> InstinctService.add(actor,
                     stringValue(action, "instinct_effect_id", "shape-shifter-curse:unknown"),
                     floatValue(action, "value", 0.0F), intValue(action, "duration", 0), false);
@@ -520,6 +639,7 @@ public final class FormPowerRuntime {
             }
             case "apoli:actor_action" -> execute(actor, actor, action.getAsJsonObject("action"));
             case "apoli:target_action" -> execute(actor, target, action.getAsJsonObject("action"));
+            case "shape-shifter-curse:show_entity_marker" -> DepthPulseService.mark(actor, target, action);
             case "shape-shifter-curse:start_target_pounce" -> TargetPounceService.start(actor, target, action);
             case "shape-shifter-curse:echolocation_vibration" -> {
                 if (actor instanceof net.minecraft.server.level.ServerPlayer player && target.level() instanceof net.minecraft.server.level.ServerLevel level) {
@@ -659,7 +779,7 @@ public final class FormPowerRuntime {
         double value = doubleValue(modifier, "value", 0.0D);
         if (modifier.has("resource")) {
             ResourceLocation id = ResourceLocation.tryParse(stringValue(modifier, "resource", ""));
-            if (id != null && entity != null && FormPowerRegistry.has(entity, id)) {
+            if (id != null && entity != null && FormPowerRegistry.hasOrChild(entity, id)) {
                 value = FormActivePowerService.resource(entity, id);
             }
         }
@@ -1013,13 +1133,15 @@ public final class FormPowerRuntime {
 
     private static boolean hasPower(Player actor, JsonObject condition) {
         ResourceLocation id = ResourceLocation.tryParse(stringValue(condition, "power", ""));
-        if (id == null || !FormPowerRegistry.has(actor, id)) return false;
-        FormPowerDefinition definition = FormPowerRegistry.all().get(id);
-        if (definition != null && "shape-shifter-curse:levitate".equals(FormPowerRegistry.typeOf(definition.data()))) {
-            return LevitatePowerService.isActive(actor);
-        }
-        return definition == null || !"origins:toggle".equals(FormPowerRegistry.typeOf(definition.data()))
-                || FormActivePowerService.isToggleActive(actor, id);
+        if (id == null || !FormPowerRegistry.hasOrChild(actor, id)) return false;
+        JsonObject definition = FormPowerRegistry.definition(id);
+        if (definition == null) return true;
+        return switch (FormPowerRegistry.typeOf(definition)) {
+            case "shape-shifter-curse:levitate" -> LevitatePowerService.isActive(actor);
+            case "origins:toggle" -> FormActivePowerService.isToggleActive(actor, id);
+            // A conditioned Apoli power counts as active only while its condition holds.
+            default -> test(actor, actor, definition.getAsJsonObject("condition"));
+        };
     }
 
     private static boolean matchesResource(Player actor, JsonObject condition) {
@@ -1161,6 +1283,14 @@ public final class FormPowerRuntime {
         return matchesBlockAt(actor, actor.blockPosition().below(), blockCondition);
     }
 
+    private static int lightLevel(net.minecraft.world.level.Level level, BlockPos pos, JsonObject condition) {
+        return switch (stringValue(condition, "light_type", "")) {
+            case "sky" -> level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
+            case "block" -> level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
+            default -> level.getMaxLocalRawBrightness(pos);
+        };
+    }
+
     private static boolean matchesBlockAt(Player actor, BlockPos pos, JsonObject condition) {
         if (condition == null) return !actor.level().getBlockState(pos).isAir();
         String type = FormPowerRegistry.typeOf(condition);
@@ -1176,7 +1306,7 @@ public final class FormPowerRuntime {
         } else if ("apoli:block_state".equals(type)) {
             result = matchesBlockProperty(state, condition);
         } else if ("apoli:light_level".equals(type)) {
-            result = compare(actor.level().getMaxLocalRawBrightness(pos), condition);
+            result = compare(lightLevel(actor.level(), pos, condition), condition);
         } else if ("apoli:hardness".equals(type)) {
             result = compare(state.getDestroySpeed(actor.level(), pos), condition);
         } else if ("apoli:replacable".equals(type)) {
@@ -1383,7 +1513,7 @@ public final class FormPowerRuntime {
         } else if ("apoli:block_state".equals(type)) {
             result = matchesBlockProperty(level.getBlockState(pos), condition);
         } else if ("apoli:light_level".equals(type)) {
-            result = compare(level.getMaxLocalRawBrightness(pos), condition);
+            result = compare(lightLevel(level, pos, condition), condition);
         } else if ("apoli:hardness".equals(type)) {
             result = compare(level.getBlockState(pos).getDestroySpeed(level, pos), condition);
         } else if ("apoli:replacable".equals(type)) {
@@ -1934,7 +2064,7 @@ public final class FormPowerRuntime {
         JsonObject condition = action.getAsJsonObject("entity_condition");
         for (Entity candidate : actor.level().getEntities(sourceEntity,
                 new AABB(minX, minY, minZ, maxX, maxY, maxZ))) {
-            if (candidate.ignoreExplosion() || !testEntity(actor, candidate, condition)) continue;
+            if (candidate.isSpectator() || candidate.ignoreExplosion() || !testEntity(actor, candidate, condition)) continue;
             double distance = Math.sqrt(candidate.distanceToSqr(center)) / diameter;
             if (distance > 1.0D) continue;
             double dx = candidate.getX() - center.x;

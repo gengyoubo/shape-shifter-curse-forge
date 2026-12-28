@@ -40,6 +40,7 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> TO_SNOW_FOX = transform("to_snow_fox_0_effect", "snow_fox_0");
     public static final RegistryObject<MobEffect> TO_ANUBIS_WOLF = transform("to_anubis_wolf_0_effect", "anubis_wolf_0");
     public static final RegistryObject<MobEffect> TO_SPIDER = transform("to_spider_0_effect", "spider_0");
+    public static final RegistryObject<MobEffect> TO_SIKA_DEER = transform("to_sika_deer_0_effect", "sika_deer_0");
     public static final RegistryObject<MobEffect> TO_ALLAY = transform("to_allay_sp_effect", "allay_sp");
     public static final RegistryObject<MobEffect> TO_FERAL_CAT = transform("to_feral_cat_sp_effect", "feral_cat_sp");
 

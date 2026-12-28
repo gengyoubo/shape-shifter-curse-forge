@@ -30,6 +30,7 @@ public final class ModPotions {
     public static final RegistryObject<Potion> TO_SNOW_FOX = transformativePotion("to_snow_fox_0_potion", ModEffects.TO_SNOW_FOX);
     public static final RegistryObject<Potion> TO_ANUBIS_WOLF = transformativePotion("to_anubis_wolf_0_potion", ModEffects.TO_ANUBIS_WOLF);
     public static final RegistryObject<Potion> TO_SPIDER = transformativePotion("to_spider_0_potion", ModEffects.TO_SPIDER);
+    public static final RegistryObject<Potion> TO_SIKA_DEER = transformativePotion("to_sika_deer_0_potion", ModEffects.TO_SIKA_DEER);
     public static final RegistryObject<Potion> TO_ALLAY = transformativePotion("to_allay_sp_potion", ModEffects.TO_ALLAY);
     public static final RegistryObject<Potion> TO_FERAL_CAT = transformativePotion("to_feral_cat_sp_potion", ModEffects.TO_FERAL_CAT);
     public static final RegistryObject<Potion> FEED = effectPotion("feed_potion", ModEffects.FEED);
@@ -50,6 +51,7 @@ public final class ModPotions {
         add(MOONDUST.get(), Items.CHICKEN, TO_OCELOT.get());
         add(MOONDUST.get(), ModItems.ECTOPLASM_RAG.get(), TO_ANUBIS_WOLF.get());
         add(MOONDUST.get(), ModItems.SILK_DEW.get(), TO_SPIDER.get());
+        add(MOONDUST.get(), Items.GRASS, TO_SIKA_DEER.get());
         add(TO_FAMILIAR_FOX.get(), Items.GOLD_NUGGET, TO_SNOW_FOX.get());
         add(MOONDUST.get(), Items.AMETHYST_SHARD, TO_ALLAY.get());
         add(MOONDUST.get(), Items.COD_BUCKET, TO_FERAL_CAT.get());

@@ -160,7 +160,7 @@ public final class FormClientRenderEvents {
                     renderer.getAnimatable().suppressesVanillaSwimRotation());
             applyPlayerAnimationBodyTransform(renderer.getAnimatable().getExternalBodyTransform(), poseStack);
             applyPlayerAnimationBodyTransform(renderer.getAnimatable().getBodyTransform(), poseStack);
-            applyVanillaPlayerScale(poseStack);
+            applyVanillaPlayerScale(form, poseStack);
             poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
             poseStack.translate(0.0D, -1.51D, 0.0D);
             poseStack.translate(-0.5D, -0.5D, -0.5D);
@@ -438,9 +438,9 @@ public final class FormClientRenderEvents {
      * Runs after the PAL body transform so the scale(-1,-1,1) conjugates body X/Y
      * exactly like vanilla plus PAL on Fabric.
      */
-    private static void applyVanillaPlayerScale(PoseStack poseStack) {
+    private static void applyVanillaPlayerScale(FormDefinition form, PoseStack poseStack) {
         poseStack.scale(-1.0F, -1.0F, 1.0F);
-        poseStack.scale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+        if (!form.hasFlag("no_vanilla_scale_modify")) poseStack.scale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
         poseStack.translate(0.0F, -1.501F, 0.0F);
     }
 

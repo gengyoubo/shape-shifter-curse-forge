@@ -118,6 +118,13 @@ public final class CodexData {
         return Component.translatable(key);
     }
 
+    /** Credit line of a commissioned form group; empty when the group has none. */
+    public static Component getCommissionText(Player player) {
+        ResourceLocation group = FormManager.current(player).groupId();
+        return Component.translatableWithFallback("codex.form_group." + group.getNamespace() + "."
+                + group.getPath() + ".commission", "");
+    }
+
     private static String contentKey(ResourceLocation formId, ContentType type) {
         return "codex.form." + formId.getNamespace() + "." + formId.getPath()
                 + "." + type.name().toLowerCase(java.util.Locale.ROOT);

@@ -142,6 +142,8 @@ public final class FormPowerEvents {
         MovementPowerService.clearForcedSneakingState(event.getEntity());
         if (!event.getEntity().level().isClientSide) {
             FormActivePowerService.clearTransientInput(event.getEntity());
+            PowerTimers.forget(event.getEntity());
+            SHIELD_COOLDOWNS.remove(event.getEntity().getUUID());
             if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
                 BatAttachService.forget(player);
                 PowerAnimationService.forget(player);
@@ -324,25 +326,30 @@ public final class FormPowerEvents {
     public static void criticalHit(CriticalHitEvent event) {
         Player player = event.getEntity();
         if (player.level().isClientSide || !event.isVanillaCritical()) return;
-        float fallMultiplier = Math.max(1.0F, Math.min(2.0F, player.fallDistance));
-        final boolean[] enhancedFallingAttack = {false};
+        float fallProgress = net.minecraft.util.Mth.clamp(player.fallDistance - 1.0F, 0.0F, 1.0F);
+        // These powers replace vanilla's 1.5x critical multiplier instead of stacking on it.
+        final float[] replacement = {1.0F};
+        final float[] fallMultiplier = {1.0F};
+        final boolean[] replaced = {false};
         FormPowerRegistry.visitActive(player, (id, power) -> {
             if (!FormPowerRuntime.test(player, event.getTarget(), power.getAsJsonObject("condition"))) return;
             String type = FormPowerRegistry.typeOf(power);
             if ("shape-shifter-curse:critical_damage_modifier".equals(type)) {
-                event.setDamageModifier(event.getDamageModifier()
-                        * FormPowerRuntime.floatValue(power, "multiplier", 1.0F));
+                replaced[0] = true;
+                replacement[0] *= FormPowerRuntime.floatValue(power, "multiplier", 1.5F);
                 FormPowerRuntime.execute(player, player, power.getAsJsonObject("action"));
             } else if ("shape-shifter-curse:enhanced_falling_attack".equals(type)) {
-                enhancedFallingAttack[0] = true;
+                replaced[0] = true;
+                float maximum = Math.max(1.0F, FormPowerRuntime.floatValue(power, "max_multiplier", 2.0F));
+                fallMultiplier[0] = Math.max(fallMultiplier[0], 1.0F + (maximum - 1.0F) * fallProgress);
                 if (event.getTarget() instanceof LivingEntity target) {
                     FormPowerRuntime.execute(player, target, power.getAsJsonObject("target_action_on_critical_hit"));
                 }
                 FormPowerRuntime.execute(player, player, power.getAsJsonObject("self_action_on_critical_hit"));
             }
         });
-        if (enhancedFallingAttack[0]) {
-            event.setDamageModifier(event.getDamageModifier() * fallMultiplier);
+        if (replaced[0]) {
+            event.setDamageModifier(event.getDamageModifier() / 1.5F * replacement[0] * fallMultiplier[0]);
         }
     }
 
@@ -495,8 +502,32 @@ public final class FormPowerEvents {
                 event.setCanceled(true);
                 return;
             }
+            if (useBlockPowers(event)) return;
             runInteraction(event.getEntity(), null, "apoli:action_on_block_use", event.getFace(), event.getHand());
         }
+    }
+
+    /** Block-use powers that change the clicked block replace the normal interaction. */
+    private static boolean useBlockPowers(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (player.isSpectator() || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || !(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return false;
+        final boolean[] used = {false};
+        FormPowerRegistry.visitActive(player, (id, power) -> {
+            if (used[0] || !"apoli:action_on_block_use".equals(FormPowerRegistry.typeOf(power))
+                    || !power.has("block_action")
+                    || !FormPowerRuntime.matchesBlockState(level, event.getPos(), power.getAsJsonObject("block_condition"))
+                    || !FormPowerRuntime.matchesItem(player.getMainHandItem(), power.getAsJsonObject("item_condition"))
+                    || !FormPowerRuntime.test(player, player, power.getAsJsonObject("condition"))) return;
+            FormPowerRuntime.executeBlock(level, event.getPos(), power.getAsJsonObject("block_action"));
+            FormPowerRuntime.execute(player, player, power.getAsJsonObject("entity_action"));
+            used[0] = true;
+        });
+        if (used[0]) {
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            event.setCanceled(true);
+        }
+        return used[0];
     }
 
     @SubscribeEvent
@@ -567,6 +598,7 @@ public final class FormPowerEvents {
                 prior.put(instanceId, active);
             }
         }
+        if ("shape-shifter-curse:timer".equals(FormPowerRegistry.typeOf(power))) PowerTimers.tick(player, power);
         if ("shape-shifter-curse:add_sustained_instinct".equals(FormPowerRegistry.typeOf(power))
                 && FormPowerRuntime.test(player, player, power.getAsJsonObject("condition"))) {
             InstinctService.add(player, FormPowerRuntime.stringValue(power, "instinct_effect_id", "shape-shifter-curse:unknown"),
@@ -656,7 +688,7 @@ public final class FormPowerEvents {
             }
             JsonObject condition = power.has("bientity_condition") ? power.getAsJsonObject("bientity_condition")
                     : power.getAsJsonObject("condition");
-            if (expectedType.equals(FormPowerRegistry.typeOf(power))
+            if (expectedType.equals(FormPowerRegistry.typeOf(power)) && !power.has("block_action")
                     && FormPowerRuntime.test(player, target, condition)
                     && (!power.has("item_condition")
                     || FormPowerRuntime.matchesHeldItem(player, power.getAsJsonObject("item_condition")))) {
@@ -706,6 +738,7 @@ public final class FormPowerEvents {
     private static boolean handleCustomEdible(Player player) {
         ItemStack stack = player.getMainHandItem();
         if (stack.isEmpty()) return false;
+        if (preventsItemUse(player, stack)) return false;
         ItemStack eaten = stack.copy();
         final boolean[] consumed = {false};
         FormPowerRegistry.visitActive(player, (id, power) -> {
@@ -740,6 +773,8 @@ public final class FormPowerEvents {
         DAMAGE_OVER_TIME_STATES.remove(player.getUUID());
         ACTION_OVER_TIME_PHASES.remove(player.getUUID());
         ACTION_OVER_TIME_ACTIVE.remove(player.getUUID());
+        SHIELD_COOLDOWNS.remove(player.getUUID());
+        if (!player.level().isClientSide) PowerTimers.forget(player);
         LAST_AXOLOTL_MOVE_DEBUG.remove(stateKey);
         LAST_AXOLOTL_MOVE_POSITION.remove(stateKey);
         refreshAttributes(player);
@@ -930,6 +965,81 @@ public final class FormPowerEvents {
         return FormPowerRuntime.booleanValue(condition, "inverted", false) != result;
     }
 
+    private static final int MAX_SHIELD_ATTACKERS = 64;
+    /** Last game time each attacker triggered a virtual shield's actions, per defender and power. */
+    private static final Map<UUID, Map<String, Long>> SHIELD_COOLDOWNS = new HashMap<>();
+
+    private static boolean shieldActionReady(Player defender, JsonObject power, Entity attacker) {
+        int cooldown = FormPowerRuntime.intValue(power, "action_cooldown_entity", 0);
+        if (cooldown <= 0) return true;
+        String key = System.identityHashCode(power) + "|" + (attacker == null ? "" : attacker.getUUID());
+        Map<String, Long> seen = SHIELD_COOLDOWNS.computeIfAbsent(defender.getUUID(),
+                ignored -> new java.util.LinkedHashMap<>(16, 0.75F, true) {
+                    @Override
+                    protected boolean removeEldestEntry(Map.Entry<String, Long> eldest) {
+                        return size() > MAX_SHIELD_ATTACKERS;
+                    }
+                });
+        long now = defender.level().getGameTime();
+        Long last = seen.get(key);
+        if (last != null && now - last < cooldown) return false;
+        seen.put(key, now);
+        return true;
+    }
+
+    /** True while a raised virtual shield occupies the player, as the lowered antlers do. */
+    public static boolean blocksInteractions(Player player) {
+        final boolean[] locked = {false};
+        FormPowerRegistry.visitActive(player, (id, power) -> {
+            if (!locked[0] && "shape-shifter-curse:virtual_shield".equals(FormPowerRegistry.typeOf(power))
+                    && FormPowerRuntime.booleanValue(power, "lock_interactions", false)
+                    && FormPowerRuntime.test(player, player, power.getAsJsonObject("active_shield_condition"))) locked[0] = true;
+        });
+        return locked[0];
+    }
+
+    /** Strongest thorns level among raised virtual shields. */
+    public static int virtualShieldThorns(Player player) {
+        final int[] level = {0};
+        FormPowerRegistry.visitActive(player, (id, power) -> {
+            if ("shape-shifter-curse:virtual_shield".equals(FormPowerRegistry.typeOf(power)) && power.has("thorns_level")
+                    && FormPowerRuntime.test(player, player, power.getAsJsonObject("active_shield_condition"))
+                    && FormPowerRuntime.test(player, player, power.getAsJsonObject("thorns_condition"))) {
+                level[0] = Math.max(level[0], FormPowerRuntime.intValue(power, "thorns_level", 0));
+            }
+        });
+        return level[0];
+    }
+
+    /** Hits back with vanilla's thorns roll; a shooter is hurt rather than the projectile. */
+    public static void applyShieldThorns(LivingEntity defender, net.minecraft.world.damagesource.DamageSource source, int level) {
+        Entity attacker = source.getEntity();
+        if (level <= 0 || defender.level().isClientSide || attacker == null || attacker == defender
+                || source.is(net.minecraft.world.damagesource.DamageTypes.THORNS)) return;
+        var random = defender.getRandom();
+        if (net.minecraft.world.item.enchantment.ThornsEnchantment.shouldHit(level, random)) {
+            attacker.hurt(defender.damageSources().thorns(defender),
+                    net.minecraft.world.item.enchantment.ThornsEnchantment.getDamage(level, random));
+        }
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void lockInteractions(PlayerInteractEvent event) {
+        if (!event.isCancelable() || !blocksInteractions(event.getEntity())) return;
+        event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void lockAttacks(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+        if (blocksInteractions(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void lockBlockBreaking(BlockEvent.BreakEvent event) {
+        if (blocksInteractions(event.getPlayer())) event.setCanceled(true);
+    }
+
     /** Called at LivingEntity.isDamageSourceBlocked, before vanilla shield processing. */
     public static boolean blocksWithVirtualShield(Player defender,
                                                    net.minecraft.world.damagesource.DamageSource source) {
@@ -956,6 +1066,8 @@ public final class FormPowerEvents {
         if (new Vec3(incoming.x, 0.0D, incoming.z).dot(new Vec3(facing.x, 0.0D, facing.z)) >= 0.0D) {
             return false;
         }
+        Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
+        if (!shieldActionReady(defender, power, attacker)) return true;
         FormPowerRuntime.execute(defender, defender, power.getAsJsonObject("taken_damage_action"));
         if (source.getEntity() instanceof LivingEntity living && living.canDisableShield()) {
             FormPowerRuntime.execute(defender, defender, power.getAsJsonObject("shield_break_action"));

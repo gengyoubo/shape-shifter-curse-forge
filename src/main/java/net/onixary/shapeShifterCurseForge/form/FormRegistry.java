@@ -61,6 +61,15 @@ public final class FormRegistry {
         addCreatureGroup("anubis_wolf", new float[]{1.0F, 1.0F, 0.90F, 0.80F}, new float[]{1.0F, 1.0F, 1.0F, 0.60F});
         addCreatureGroup("spider", new float[]{1.0F, 0.85F, 0.90F, 0.90F}, null);
 
+        // Deer keep the vanilla 1.8 x 0.6 box as their base, so no_vanilla_scale_modify stops the
+        // renderer from shrinking them by the player model's 0.9375.
+        addDeer(1, FormBodyType.NORMAL, 1.0F, 1.0F, 1.0F, "starter_form");
+        addDeer(2, FormBodyType.NORMAL, 1.0F, 2.0F / 1.8F, 2.0F / 1.8F);
+        addDeer(3, FormBodyType.NORMAL, 1.0F, 2.3F / 1.8F, 1.1F, "inhibitor_resist", "lock_instinct",
+                "cursed_moon_final_form", "catalyst_resist", "can_transform_to_final_form");
+        addDeer(4, FormBodyType.FERAL, 0.8F / 0.6F, 2.0F / 1.8F, 0.93F, "final_form", "inhibitor_immune",
+                "no_instinct", "no_cursed_moon_effect");
+
         add("allay_sp", "allay_form", 1, FormBodyType.NORMAL, 0.55F, 0.55F, 1.0F,
                 "no_instinct", "no_cursed_moon_effect", "special_form");
         add("feral_cat_sp", "feral_cat_form", 1, FormBodyType.FERAL, 0.55F, 0.55F, 0.60F,
@@ -122,6 +131,14 @@ public final class FormRegistry {
         add(path, master.groupId().getPath(), master.tier(), bodyType, widthScale, heightScale, eyeScale,
                 flags.toArray(String[]::new));
         SUB_FORM_MASTERS.put(id(path), master.id());
+    }
+
+    private static void addDeer(int tier, FormBodyType bodyType, float hitboxWidth, float hitboxHeight,
+                                float eye, String... flags) {
+        Set<String> all = new LinkedHashSet<>(List.of(flags));
+        all.add("no_vanilla_scale_modify");
+        register(new FormDefinition(id("sika_deer_" + (tier - 1)), id("sika_deer_form"), tier, 1, bodyType,
+                1.0F, 1.0F, eye, Set.copyOf(all), 0.0F, 0.0F, false, hitboxWidth, hitboxHeight));
     }
 
     private static void subFormPowers(String path, List<String> adds, List<String> removes) {
@@ -195,8 +212,12 @@ public final class FormRegistry {
         ResourceLocation groupId = id(groupPath);
         FormDefinition definition = new FormDefinition(id(path), groupId, tier, weight, bodyType,
                 widthScale, heightScale, eyeScale, Set.of(flags), fallProtectionDistance, jumpVelocityAddition);
+        register(definition);
+    }
+
+    private static void register(FormDefinition definition) {
         FORMS.put(definition.id(), definition);
-        GROUPS.computeIfAbsent(groupId, FormGroup::new).add(definition);
+        GROUPS.computeIfAbsent(definition.groupId(), FormGroup::new).add(definition);
     }
 
     /**

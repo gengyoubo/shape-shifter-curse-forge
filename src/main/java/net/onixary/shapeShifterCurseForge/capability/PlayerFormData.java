@@ -34,7 +34,17 @@ public final class PlayerFormData implements IPlayerFormData {
     private static final String ITEM_STORES_KEY = "ItemStores";
     private static final String POWER_RESOURCES_KEY = "PowerResources";
 
+    private static final String SEEN_DEER_RESONANCE_KEY = "SeenDeerResonance";
+
+    private boolean seenDeerResonance;
     private boolean initialFormPending = true;
+
+    /** Returns true the first time a deer spirit resonates with this player. */
+    public boolean markDeerResonance() {
+        boolean first = !seenDeerResonance;
+        seenDeerResonance = true;
+        return first;
+    }
 
     public boolean takeInitialFormPending() {
         boolean pending = initialFormPending;
@@ -212,7 +222,10 @@ public final class PlayerFormData implements IPlayerFormData {
         manaPools.putAll(other.getManaPools());
         setItemStores(other.getItemStores());
         powerResources.clear();
-        if (other instanceof PlayerFormData actual) powerResources.putAll(actual.powerResources);
+        if (other instanceof PlayerFormData actual) {
+            powerResources.putAll(actual.powerResources);
+            seenDeerResonance = actual.seenDeerResonance;
+        }
     }
 
     @Override
@@ -248,12 +261,14 @@ public final class PlayerFormData implements IPlayerFormData {
         CompoundTag resources = new CompoundTag();
         powerResources.forEach(resources::putDouble);
         tag.put(POWER_RESOURCES_KEY, resources);
+        tag.putBoolean(SEEN_DEER_RESONANCE_KEY, seenDeerResonance);
         return tag;
     }
 
     @Override
     public void deserializeNBT(CompoundTag tag) {
         initialFormPending = false;
+        seenDeerResonance = tag.getBoolean(SEEN_DEER_RESONANCE_KEY);
         powerResources.clear();
         if (tag.contains(POWER_RESOURCES_KEY, Tag.TAG_COMPOUND)) {
             CompoundTag resources = tag.getCompound(POWER_RESOURCES_KEY);

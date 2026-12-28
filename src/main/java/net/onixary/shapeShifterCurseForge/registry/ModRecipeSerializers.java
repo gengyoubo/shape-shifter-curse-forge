@@ -88,6 +88,8 @@ public final class ModRecipeSerializers {
 
     public static final RegistryObject<RecipeSerializer<?>> ALTAR_SHAPELESS = SERIALIZERS.register("altar_shapeless", AltarShapelessRecipe.Serializer::new);
     public static final RegistryObject<RecipeSerializer<?>> ALTAR_SHAPED = SERIALIZERS.register("altar_shaped", AltarShapedRecipe.Serializer::new);
+    public static final RegistryObject<RecipeSerializer<?>> ALTAR_MARK = SERIALIZERS.register("altar_mark",
+            net.onixary.shapeShifterCurseForge.recipe.altar.AltarMarkRecipe.Serializer::new);
     public static final RegistryObject<RecipeSerializer<?>> MORPH_SCALE_UPGRADE = SERIALIZERS.register(
             "morph_scale_upgrade", net.onixary.shapeShifterCurseForge.recipe.MorphScaleUpgradeRecipe.Serializer::new);
 

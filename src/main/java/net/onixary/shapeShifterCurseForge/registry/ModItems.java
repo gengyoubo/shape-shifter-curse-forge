@@ -47,12 +47,12 @@ public final class ModItems {
         for (String name : new String[]{"amulet_bracelet_plus", "attach_hook_plus", "charm_of_hollow_fang_plus",
                 "charm_of_night_crystal_plus", "charm_of_reverse_thermometer_plus", "collar_of_whiskers_plus",
                 "digestion_fiber_ball_plus", "fountain_belt_plus", "frost_pawglove_plus", "venom_spindle_plus",
-                "withered_bandage_plus"}) {
+                "withered_bandage_plus", "fragrant_knot", "glow_antler_pendant", "thorn_antler_ring"}) {
             items.add(ITEMS.register(name, () -> new FormTrinket(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE))));
         }
         for (String name : new String[]{"dune_catalyst_core", "foxfire_catalyst_core", "frost_catalyst_core",
-                "jungle_catalyst_core", "night_catalyst_core", "surge_catalyst_core", "web_catalyst_core"}) {
-            items.add(ITEMS.register(name, () -> new TooltipItem(new Item.Properties(),
+                "jungle_catalyst_core", "morphscale_catalyst_core", "night_catalyst_core", "surge_catalyst_core", "web_catalyst_core"}) {
+            items.add(ITEMS.register(name, () -> new TooltipItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE),
                     "item.shape-shifter-curse." + name + ".tooltip", ChatFormatting.YELLOW)));
         }
         items.add(ITEMS.register("bottled_snowfall_plus", () -> new BottledSnowfall(
@@ -238,6 +238,8 @@ public final class ModItems {
             "custom_spider_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.TRANSFORMATIVE_SPIDER, 9145227, 16748640, new Item.Properties()));
     public static final RegistryObject<Item> CUSTOM_WOLF_SPAWN_EGG = ITEMS.register(
             "custom_wolf_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.TRANSFORMATIVE_WOLF, 9145227, 16765781, new Item.Properties()));
+    public static final RegistryObject<Item> CUSTOM_DEER_SPAWN_EGG = ITEMS.register(
+            "custom_deer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.TRANSFORMATIVE_DEER, 0x8B8B8B, 0xE6EBF0, new Item.Properties()));
     public static final RegistryObject<Item> TRANSFORMATIVE_AXOLOTL_BUCKET = ITEMS.register(
             "transformative_axolotl_bucket", () -> new net.minecraft.world.item.MobBucketItem(
                     ModEntities.TRANSFORMATIVE_AXOLOTL, () -> net.minecraft.world.level.material.Fluids.WATER,

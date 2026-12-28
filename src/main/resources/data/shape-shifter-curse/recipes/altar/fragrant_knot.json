@@ -1,0 +1,22 @@
+{
+  "type": "shape-shifter-curse:altar_shaped",
+  "pattern": [
+    "AMA",
+    "A A",
+    "AAA"
+  ],
+  "key": {
+    "M": {
+      "item": "shape-shifter-curse:moondust_crystal_shard"
+    },
+    "A": {
+      "tag": "minecraft:flowers"
+    }
+  },
+  "result": {
+    "item": "shape-shifter-curse:fragrant_knot",
+    "count": 1
+  },
+  "time": 100,
+  "fuel_cost": 40
+}

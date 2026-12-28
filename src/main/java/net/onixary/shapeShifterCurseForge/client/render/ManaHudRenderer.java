@@ -11,6 +11,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.onixary.shapeShifterCurseForge.ShapeShifterCurseForge;
 import net.onixary.shapeShifterCurseForge.client.ManaClientState;
 import net.onixary.shapeShifterCurseForge.other.config.SscClientConfig;
+import net.onixary.shapeShifterCurseForge.power.FormActivePowerService;
 
 /**
  * Mana bar, Forge port of Fabric's per-type {@code IManaRender}s:
@@ -28,6 +29,8 @@ public final class ManaHudRenderer {
     private static final ResourceLocation FOX_BAR_FULL = texture("textures/gui/familiar_fox_mana_bar_full.png");
     private static final ResourceLocation FOX_BAR_EMPTY = texture("textures/gui/familiar_fox_mana_bar_empty.png");
     private static final ResourceLocation WEB_BAR = texture("textures/gui/web_bar.png");
+    private static final ResourceLocation COURAGE_BAR = texture("textures/gui/deer_courage.png");
+    private static final int COURAGE_WIDTH = 71;
     private static final int BAR_WIDTH = 80;
     private static final int BAR_HEIGHT = 5;
     /** Fabric's web bar text colour when the pool has no regeneration (always, in SSC data). */
@@ -51,6 +54,7 @@ public final class ManaHudRenderer {
         switch (ManaClientState.type()) {
             case FAMILIAR_FOX_MANA, DP_MANA -> renderFamiliarFoxBar(graphics, x, y, filled);
             case WEB_RESOURCE -> renderWebBar(graphics, minecraft, x, y, filled);
+            case FormActivePowerService.SIKA_DEER_COURAGE -> renderCourageBar(graphics, x, y, (int) (COURAGE_WIDTH * ratio));
             default -> renderFallbackBar(graphics, minecraft, x, y, ratio);
         }
     }
@@ -72,6 +76,13 @@ public final class ManaHudRenderer {
         graphics.drawString(minecraft.font, text, x + 10, y - 8, WEB_TEXT_NO_REGEN, false);
         int chargeLevel = Math.max(ManaClientState.chargeTier(WEB_CHARGE_1), ManaClientState.chargeTier(WEB_CHARGE_2));
         graphics.blit(WEB_BAR, x, y - 8, chargeLevel * 8, 10, 8, 8, BAR_WIDTH, 18);
+    }
+
+    /** Fabric {@code SikaDeerCourageBar}: an 8px antler icon, a 1px gap, then the 71px bar. */
+    private static void renderCourageBar(GuiGraphics graphics, int x, int y, int filled) {
+        graphics.blit(COURAGE_BAR, x, y - 2, 73, 8, 8, 8);
+        graphics.blit(COURAGE_BAR, x + 9, y, 0, 0, COURAGE_WIDTH, 5);
+        graphics.blit(COURAGE_BAR, x + 9, y - 2, 0, 8, filled, 8);
     }
 
     /** Mana types without a Fabric renderer keep the previous plain bar. */

@@ -57,13 +57,13 @@ public final class CrawlingScaleService {
         EntityDimensions base = vanillaPlayerDimensions(pose);
         FormDefinition form = FormManager.current(player);
         float formScale = conditionalScale(player, form.widthScale());
-        // Fabric's normal form applies the same eye_scale to EYE_HEIGHT and
-        // HITBOX_HEIGHT. CrawlingPower replaces HITBOX_HEIGHT with its own
+        // A form's hitbox height scale defaults to its eye scale (see
+        // FormDefinition). CrawlingPower replaces HITBOX_HEIGHT with its own
         // active/inactive scale when that Power is installed.
         float hitboxHeightScale = crawlingPower(player) == null
-                ? conditionalEyeScale(player, form.eyeScale()) : heightScale(player);
+                ? conditionalEyeScale(player, form.hitboxHeightScale()) : heightScale(player);
         return EntityDimensions.scalable(
-                base.width * formScale,
+                base.width * formScale * form.hitboxWidthScale(),
                 base.height * conditionalScale(player, form.heightScale()) * hitboxHeightScale);
     }
 
